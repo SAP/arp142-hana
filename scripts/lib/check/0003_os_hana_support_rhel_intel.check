@@ -7,7 +7,7 @@ function check_0003_os_hana_support_rhel_intel {
     local -i _retval=99
 
     # https://www.sap.com/dmc/exp/2014-09-02-hana-hardware/enEN/#/solutions?filters=iaas
-    # https://cloud.google.com/solutions/sap/docs/certifications-sap-hana#hana-cert-table-oss
+    # https://docs.cloud.google.com/sap/docs/sap-hana-planning-guide#hana-cert-table-oss
 
     # MODIFICATION SECTION>>
 
@@ -47,9 +47,9 @@ function check_0003_os_hana_support_rhel_intel {
 
     # array             'Platform'              '0123456789A' (Minor Release)
     local -ar _rhel_10=(
-                        'Microsoft Azure'       '0----------'
-                        'Amazon EC2'            '0----------'
-                        'IBM Cloud'             '-----------'
+                        'Microsoft Azure'       '0-2--------'
+                        'Amazon EC2'            '0-2--------'
+                        'IBM Cloud'             '0----------'
                         'Google GCP'            '0----------'
                         'Alibaba Cloud ECS'     '-----------'
                         'Huawei Cloud'          '-----------'
