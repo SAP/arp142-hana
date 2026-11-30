@@ -11,7 +11,6 @@ function check_8050_hana_revision_infra_issues {
     declare -rA _sapnote_descriptions=(
         ['2044468']='Partitioning redo log'
         ['2222110']='Problem with timer thread'
-        ['3312868']='Script hdbenv.sh takes a long time to complete'
         ['3343278']='Nameserver is Unresponsive due to blocked Asynchronous Requests'
         ['3356185']='Long Critical Phase For Savepoint'
         ['3366673']='landscapeHostConfiguration.py fails with Python runtime (spawn)'
@@ -38,12 +37,12 @@ function check_8050_hana_revision_infra_issues {
         ['3723698']='CPU Peaks due to Long Running LSS Calls to the External Key Management System DCKMS'
         ['3782493']='SQL Connections Cause High CPU Utilization During a Blocking Savepoint Phase'
         ['3834045']='Savepoint Runtime Increases Due to Low Data Write Throughput During Heavy Data Volume Growth'
+        ['3841906']='Python Script Trace Rotation Overwrites Existing Trace Entries'
+        ['3846785']='systemReplicationStatus.py Runs Longer Than Expected'
     )
 
     # array             'SPSP'  'lower bound'    'upper bound'  'SAP Note'
     local -a _hana_all=(
-                        '5'     '2.00.056.00'    '2.00.059.06'  '3312868'
-
                         '5'     '2.00.050.00'    '2.00.059.09'  '3356185'
                         '7'     '2.00.070.00'    '2.00.071.00'  '3356185'
 
@@ -106,8 +105,8 @@ function check_8050_hana_revision_infra_issues {
                         '8'     '2.00.080.00'    '2.00.088.00'  '3689045'
 
                         '5'     '2.00.059.18'    '2.00.059.99'  '3693972'
-                        '7'     '2.00.079.05'    '2.00.079.08'  '3693972'
-                        '8'     '2.00.086.00'    '2.00.089.00'  '3693972'
+                        '7'     '2.00.079.05'    '2.00.079.99'  '3693972'
+                        '8'     '2.00.086.00'    '2.00.089.06'  '3693972'
 
                         '7'     '2.00.070.00'    '2.00.079.09'  '3716078'
                         '8'     '2.00.080.00'    '2.00.087.00'  '3716078'
@@ -123,11 +122,17 @@ function check_8050_hana_revision_infra_issues {
 
                         '7'     '2.00.070.00'    '2.00.079.99'  '3834045'
                         '8'     '2.00.080.00'    '2.00.089.99'  '3834045'
+
+                        '7'     '2.00.070.00'    '2.00.079.11'  '3841906'
+                        '8'     '2.00.080.00'    '2.00.089.05'  '3841906'
+
+                        '7'     '2.00.070.00'    '2.00.079.11'  '3846785'
+                        '8'     '2.00.080.00'    '2.00.089.06'  '3846785'
                         )
 
     local -ar _hana_intel=(
-                        '7'     '2.00.070.00'    '2.00.079.05'  '3610237'
-                        '8'     '2.00.080.00'    '2.00.085.00'  '3610237'
+                        '7'     '2.00.070.00'    '2.00.079.06'  '3610237'
+                        '8'     '2.00.080.00'    '2.00.087.00'  '3610237'
                         )
 
     local -ar _hana_ibmpower=(
