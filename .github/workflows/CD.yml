@@ -20,7 +20,7 @@ jobs:
       # otherwise, read permission is required at least
       pull-requests: write
 
-    runs-on: [ubuntu-latest]
+    runs-on: [ubuntu-24.04]
     env:
       _VERSION: 9999
       _RELEASE: 0.1.beta0
