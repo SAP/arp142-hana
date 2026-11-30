@@ -7,11 +7,10 @@ function check_0220_cgroup_pids_max_sles {
     local -i _retval=99
 
     #UserTasksMax=infinity
-    #unlimits cgroup setting pids.max for users - /sys/fs/cgroup/pids/user.slice/user-*.slice/pids.max
+    #unlimits cgroup setting pids.max for users - /sys/fs/cgroup/pids/user.slice/user-*.slice/pids.max (V1)
 
     # MODIFICATION SECTION>>
     local -r _reco_value='max'
-    local -r sapnote12='#2205917'   #SAP HANA DB: Recommended OS settings for SLES 12 - SLES12.2+
     local -r sapnote15='#2684254'   #SAP HANA DB: Recommended OS settings for SLES 15
     local -r sapnote16='#3577842'   #SAP HANA DB: Recommended OS settings for SLES 16
     # MODIFICATION SECTION<<
@@ -23,7 +22,11 @@ function check_0220_cgroup_pids_max_sles {
         logCheckSkipped 'Linux distribution is not SLES. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
 
-    elif [[ ! -e  '/sys/fs/cgroup/pids/user.slice' ]]; then
+    elif [[ ! -e '/sys/fs/cgroup/user.slice' ]] && [[ ! -e '/sys/fs/cgroup/pids/user.slice' ]]; then
+
+        # Both cgroup v2 (unified: /sys/fs/cgroup/user.slice)
+        # AND cgroup v1 (hierarchical: /sys/fs/cgroup/pids/user.slice) paths missing
+        # Only skip if BOTH are missing, not if just one is missing
 
         logCheckSkipped 'Cgroups not configured. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
@@ -34,7 +37,6 @@ function check_0220_cgroup_pids_max_sles {
 
         case "${OS_VERSION}" in
 
-            12.5)   sapnote="${sapnote12}" ;;
             15.*)   sapnote="${sapnote15}" ;;
             16.*)   sapnote="${sapnote16}" ;;
 
@@ -51,11 +53,13 @@ function check_0220_cgroup_pids_max_sles {
 
         #unique value within array
 
-        #ToDo: restrict to HANA <sid>adm
-        #grep -E '^\w{3}adm' /etc/passwd | cut -d: -f1
+        #bash4 only - try cgroup v2 paths first, then v1 paths
+        mapfile -t pids_max < <(sort -u /sys/fs/cgroup/**/pids.max 2>/dev/null)
 
-        #bash4 only
-        mapfile -t pids_max < <(sort -u /sys/fs/cgroup/pids/user.slice/user-*.slice/pids.max 2>/dev/null)
+        # Fallback to cgroup v1 if no results (shouldn't happen on SLES 15.6+)
+        if [[ ${#pids_max[@]} -eq 0 ]]; then
+            mapfile -t pids_max < <(sort -u /sys/fs/cgroup/pids/user.slice/user-*.slice/pids.max 2>/dev/null)
+        fi
 
         #array length
         if [[ ${#pids_max[@]} -eq 0 ]]; then
