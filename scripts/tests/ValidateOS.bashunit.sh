@@ -21,24 +21,18 @@ function test_validate_os_sles_supported() {
     OS_NAME='Linux SLES'
     OS_VERSION='15.5'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "SLES 15.5 should be supported"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 0 'SLES 15.5 should be supported' "${rc}"
 
     OS_VERSION='15.7'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "SLES 15.7 should be supported"
-        return
-    fi
+    rc=$?
+    assert_exit_code 0 'SLES 15.7 should be supported' "${rc}"
 
     OS_VERSION='12.5'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "SLES 12.5 should be supported"
-        return
-    fi
+    rc=$?
+    assert_exit_code 0 'SLES 12.5 should be supported' "${rc}"
 
     assert_true true
 }
@@ -49,24 +43,18 @@ function test_validate_os_sles_eol() {
     OS_NAME='Linux SLES'
     OS_VERSION='11.4'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "SLES 11.4 should return EOL (code 1)"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 1 'SLES 11.4 should return EOL' "${rc}"
 
     OS_VERSION='12.4'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "SLES 12.4 should return EOL (code 1)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 1 'SLES 12.4 should return EOL' "${rc}"
 
     OS_VERSION='15.2'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "SLES 15.2 should return EOL (code 1)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 1 'SLES 15.2 should return EOL' "${rc}"
 
     assert_true true
 }
@@ -77,24 +65,18 @@ function test_validate_os_rhel_supported() {
     OS_NAME='Linux RHEL'
     OS_VERSION='9.2'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "RHEL 9.2 should be supported"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 0 'RHEL 9.2 should be supported' "${rc}"
 
     OS_VERSION='8.8'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "RHEL 8.8 should be supported"
-        return
-    fi
+    rc=$?
+    assert_exit_code 0 'RHEL 8.8 should be supported' "${rc}"
 
     OS_VERSION='7.9'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "RHEL 7.9 should be supported"
-        return
-    fi
+    rc=$?
+    assert_exit_code 0 'RHEL 7.9 should be supported' "${rc}"
 
     assert_true true
 }
@@ -105,17 +87,13 @@ function test_validate_os_rhel_eol() {
     OS_NAME='Linux RHEL'
     OS_VERSION='7.8'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "RHEL 7.8 should return EOL (code 1)"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 1 'RHEL 7.8 should return EOL' "${rc}"
 
     OS_VERSION='6.10'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "RHEL 6.10 should return EOL (code 1)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 1 'RHEL 6.10 should return EOL' "${rc}"
 
     assert_true true
 }
@@ -125,34 +103,26 @@ function test_validate_os_unsupported_distribution() {
     OS_NAME='Linux OLS'
     OS_VERSION='9.6'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "OLS should be unsupported (code 2)"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 2 'OLS should be unsupported' "${rc}"
 
     OS_NAME='Linux Ubuntu'
     OS_VERSION='22.04'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Ubuntu should be unsupported (code 2)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 2 'Ubuntu should be unsupported' "${rc}"
 
     OS_NAME='Linux CentOS'
     OS_VERSION='8.0'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "CentOS should be unsupported (code 2)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 2 'CentOS should be unsupported' "${rc}"
 
     OS_NAME='Linux UNKNOWN'
     OS_VERSION='0.0'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Linux UNKNOWN should be unsupported (code 2)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 2 'Linux UNKNOWN should be unsupported' "${rc}"
 
     assert_true true
 }
@@ -163,20 +133,25 @@ function test_validate_os_future_versions() {
     OS_NAME='Linux SLES'
     OS_VERSION='16.9'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "SLES 16.9 (future) should return uncertain (code 3)"
-        return
-    fi
+    local rc=$?
+    assert_exit_code 3 'SLES 16.9 should be uncertain' "${rc}"
 
     OS_NAME='Linux RHEL'
     OS_VERSION='10.9'
     LIB_FUNC_VALIDATE_OS
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "RHEL 10.9 (future) should return uncertain (code 3)"
-        return
-    fi
+    rc=$?
+    assert_exit_code 3 'RHEL 10.9 should be uncertain' "${rc}"
 
     assert_true true
+}
+
+function test_validate_rhel102_supported() {
+    OS_NAME='Linux RHEL'
+    # shellcheck disable=SC2034
+    OS_VERSION='10.2'
+    LIB_FUNC_VALIDATE_OS
+    rc=$?
+    assert_exit_code 0 'RHEL 10.2 should be supported' "${rc}"
 }
 
 
