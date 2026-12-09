@@ -7,24 +7,19 @@ function check_0000_os_support_sles {
     local -i _retval=99
 
     # MODIFICATION SECTION>>
-    # array             'support general end'   'ESPOS end'     'LTSS end'
-                        # '11.4' '31 Mar 2019'    '31 Mar 2019'   '31 Mar 2022'   \
+    # array             'support general end'  'ESPOS end'   'LTSS end'
+                        # '11.4' '31 Mar 2019' '31 Mar 2019' '31 Mar 2022'
+                        # '12.4' '30 Jun 2020' '30 Jun 2023' '30 Jun 2023'
+                        # '15.3' '31 Dec 2022' '31 Dec 2025' '31 Dec 2025'
 
-                        # '12.3' '30 Jun 2019'    '30 Jun 2022'   '30 Jun 2022'   \
-                        # '12.4' '30 Jun 2020'    '30 Jun 2023'   '30 Jun 2023'   \
-                        # '15.0' '31 Dec 2019'    '31 Dec 2022'   '31 Dec 2022'   \
-                        # '15.1' '31 Jan 2021'    '31 Jan 2024'   '31 Jan 2024'   \
-                        # '15.2' '31 Dec 2021'    '31 Dec 2024'   '31 Dec 2024'   \
-                        # '15.3' '31 Dec 2022'    '31 Dec 2025'   '31 Dec 2025'   \
-
-    local -ar _sles_all=(\
-                        '12.5' '31 Oct 2024'    '31 Oct 2024'   '31 Oct 2027'   \
-                        '15.4' '31 Dec 2023'    '31 Dec 2026'   '31 Dec 2026'   \
-                        '15.5' '31 Dec 2024'    '31 Dec 2027'   '31 Dec 2027'   \
-                        '15.6' '31 Dec 2025'    '31 Dec 2028'   '31 Dec 2028'   \
-                        '15.7' '31 Jul 2031'    '31 Jul 2034'   '31 Jul 2034'   \
-                        '16.0' '30 Nov 2027'    '30 Nov 2030'   '30 Nov 2030'   \
-                        )
+    local -ar _sles_all=(
+                        '12.5' '31 Oct 2024' '31 Oct 2024' '31 Oct 2027'
+                        '15.4' '31 Dec 2023' '31 Dec 2026' '31 Dec 2026'
+                        '15.5' '31 Dec 2024' '31 Dec 2027' '31 Dec 2027'
+                        '15.6' '31 Dec 2025' '31 Dec 2028' '31 Dec 2028'
+                        '15.7' '31 Jul 2031' '31 Jul 2034' '31 Jul 2034'
+                        '16.0' '30 Nov 2027' '30 Nov 2030' '30 Nov 2030'
+    )
     #ESPOS/LTSS end for last SP not known - take from above - to be adjusted
 
     local -r sapnote='#936887'
@@ -43,15 +38,17 @@ function check_0000_os_support_sles {
 
         case "${OS_VERSION}" in
 
-        11.* | 12.[0-4] | 15.[0-3] )
+            11.* | 12.[0-4] | 15.[0-3])
                 logCheckError "SLES version has reached its end of lifetime by SUSE and must be upgraded (SAP Note ${sapnote:-}) (is: ${OS_VERSION})"
-                _retval=2 ;;
+                _retval=2
+                        ;;
 
-        12.* | 15.* | 16.* )  : ;;
+            12.* | 15.* | 16.*)  : ;;
 
-        *)
-            logCheckError "SLES version is not supported by SAP HANA (SAP Note #2235581) (is: ${OS_VERSION})"
-            _retval=2 ;;
+            *)
+                logCheckError "SLES version is not supported by SAP HANA (SAP Note #2235581) (is: ${OS_VERSION})"
+                _retval=2
+                        ;;
         esac
 
     fi
@@ -69,8 +66,8 @@ function check_0000_os_support_sles {
 
         local _handled=false
 
-        # i+=4 --> every 4th item
-        for ((i=0; i < ${#_sles_all[@]}; i+=4)); do
+        # i += 4 --> every 4th item
+        for ((i = 0; i < ${#_sles_all[@]}; i += 4)); do
 
             logTrace "<${FUNCNAME[0]}> # ${_sles_all[$i]}>"
 
@@ -84,18 +81,18 @@ function check_0000_os_support_sles {
                 _sles_type='SLES'
                 _support_type='general support'
                 _support_type_short='GS'
-                _end_support_date="${_sles_all[$i+1]}"                  #GSE in case of SLES
+                _end_support_date="${_sles_all[$i + 1]}"                  #GSE in case of SLES
 
             else
 
                 _sles_type='SLES4SAP'
                 _support_type='Extended SPO support'
                 _support_type_short='ESPOS'
-                _end_support_date="${_sles_all[$i+2]}"                  #ESPOS in case of SLES4SAP
+                _end_support_date="${_sles_all[$i + 2]}"                  #ESPOS in case of SLES4SAP
 
             fi
 
-            _end_ltss_date="${_sles_all[$i+3]}"
+            _end_ltss_date="${_sles_all[$i + 3]}"
 
             local _ltss_active=false
             [[ -f '/etc/products.d/SLES-LTSS.prod' ]] && _ltss_active=true
@@ -108,7 +105,7 @@ function check_0000_os_support_sles {
             ft_end_ltss_date=$(date -d "${_end_ltss_date}" +"%Y%m%d")   # = 20201131
             ft_end_support=$(date -d "${_end_support_date}" +"%Y%m%d")  # = 20191101
 
-            if [[ ${ft_today} -ge ${ft_end_ltss_date:-} ]] ; then
+            if [[ ${ft_today} -ge ${ft_end_ltss_date:-} ]]; then
 
                 logCheckError "${_sles_type} version has reached its end of lifetime by SUSE and must be upgraded (SAP Note ${sapnote:-}) (is: ${OS_VERSION}, LTSS end: ${_end_ltss_date})"
                 _retval=2
@@ -118,7 +115,7 @@ function check_0000_os_support_sles {
                 logCheckOk "${_sles_type} version is in LTSS support by SUSE (SAP Note ${sapnote:-}) (is: ${OS_VERSION}, LTSS end: ${_end_ltss_date})"
                 _retval=0
 
-            elif [[ ${ft_today} -ge ${ft_end_support:-} ]] ; then
+            elif [[ ${ft_today} -ge ${ft_end_support:-} ]]; then
 
                 logCheckWarning "${_sles_type} version has reached SUSE's ${_support_type} end and should be upgraded (SAP Note ${sapnote:-}) (is: ${OS_VERSION}, ${_support_type_short} end: ${_end_support_date})"
                 _retval=1
