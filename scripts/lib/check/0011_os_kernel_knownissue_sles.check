@@ -32,7 +32,8 @@ function check_0011_os_kernel_knownissue_sles {
         ['SUSE TID 000022558']='SAP HANA Backint backups are extremely slow on SLES 15 SP7'
         ['SUSE TID 000022679']='Network performance issues with the Azure mana network driver'
         ['SUSE TID 000022819']='SR-IOV Update Causes Network Adapter Unavailability on Linux LPAR'
-        ['SUSE bsc#1250656']='Crashes with inconsistent registers' #TID pending
+        ['SUSE TID 000023104']='General protection fault in get_pcichild_wslot() after MANA VF re-add on Azure'
+        ['SUSE TID 000023122']='SAP HANA SIGSEGV or SIGILL crashes with inconsistent registers'
     )
 
     # array 'release' 'lower boundary' 'upper boundary' 'Issue ID'
@@ -59,10 +60,10 @@ function check_0011_os_kernel_knownissue_sles {
                         '15.5' '5.14.21-150500.53.2'        '5.14.21-150500.999'        'SUSE TID 000022171'
                         '15.5' '5.14.21-150500.53.2'        '5.14.21-150500.55.136.0'   'SUSE TID 000022286'
                         '15.6' '6.4.0-150600.23.33.1'       '6.4.0-150600.23.87.0'      'SUSE TID 000022286'
-                        '15.6' '6.4.0-150600.23.33.1'       '6.4.0-150600.23.146.0'     'SUSE bsc#1250656'
+                        '15.6' '6.4.0-150600.23.33.1'       '6.4.0-150600.23.146.0'     'SUSE TID 000023122'
                         '15.7' '6.4.0-150700.51.1'          '6.4.0-150700.53.31.0'      'SUSE TID 000022286'
                         '15.7' '6.4.0-150700.53.3.1'        '6.4.0-150700.53.55.0'      'SUSE TID 000022558'
-                        '15.7' '6.4.0-150700.53.3.1'        '6.4.0-150700.53.90.0'      'SUSE bsc#1250656'
+                        '15.7' '6.4.0-150700.53.3.1'        '6.4.0-150700.53.90.0'      'SUSE TID 000023122'
                         )
 
     # local -ar _sles_4sap=(
@@ -74,6 +75,7 @@ function check_0011_os_kernel_knownissue_sles {
     #                     )
 
     local -ar _sles_azure=(
+                        '15.7' '6.4.0-150700.51.1'          '6.4.0-150700.53.90.0'      'SUSE TID 000023104'
                         '15.6' '6.4.0-150600.21.3'          '6.4.0-150600.23.30.0'      'SUSE bsc#1229891'
                         '15.5' '5.14.21-150500.55.127.1'    '5.14.21-150500.55.130.3'   'SUSE TID 000022679'
                         '15.5' '5.14.21-150500.53.2'        '5.14.21-150500.55.88.0'    'SUSE bsc#1229891'
