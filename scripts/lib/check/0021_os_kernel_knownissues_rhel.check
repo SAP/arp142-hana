@@ -19,30 +19,30 @@ function check_0021_os_kernel_knownissues_rhel {
     )
 
     # array 'release' 'lower boundary' 'upper boundary' 'Issue ID'
-    local -a _rhel_all=(\
-                        '10.0'  '6.12.0-55.30.1'            '6.12.0-55.999'         'KCS-7138047' \
-                        '9.6'   '5.14.0-570.el9'            '5.14.0-570.127.0'      'KCS-7138047' \
-                        '9.6'   '5.14.0-570.el9'            '5.14.0-570.12.0'       'KCS-7134046' \
-                        '9.4'   '5.14.0-427.el9'            '5.14.0-427.999'        'KCS-7138047' \
-                        '9.4'   '5.14.0-427.el9'            '5.14.0-427.98.0'       'KCS-7134046' \
-                        '9.2'   '5.14.0-284.el9'            '5.14.0-284.999'        'KCS-7138047' \
-                        '9.2'   '5.14.0-284.el9'            '5.14.0-284.40.0'       'KCS-6740861' \
-                        )
+    local -a _rhel_all=(
+                        '10.0'  '6.12.0-55.30.1'            '6.12.0-55.999'         'KCS-7138047'
+                        '9.6'   '5.14.0-570.el9'            '5.14.0-570.127.0'      'KCS-7138047'
+                        '9.6'   '5.14.0-570.el9'            '5.14.0-570.12.0'       'KCS-7134046'
+                        '9.4'   '5.14.0-427.el9'            '5.14.0-427.999'        'KCS-7138047'
+                        '9.4'   '5.14.0-427.el9'            '5.14.0-427.98.0'       'KCS-7134046'
+                        '9.2'   '5.14.0-284.el9'            '5.14.0-284.999'        'KCS-7138047'
+                        '9.2'   '5.14.0-284.el9'            '5.14.0-284.40.0'       'KCS-6740861'
+    )
 
-    local -ar _rhel_azure=(\
-                        '9.2' '5.14.0-284.1'                '5.14.0-284.25.0'       'SAP Note #3323613' \
-                        '8.8' '4.18.0-477.1'                '4.18.0-477.21.0'       'SAP Note #3323613' \
-                        '7.9' '3.10.0-1160.1'               '3.10.0-1160.999'       'SAP Note #3323613' \
-                        )
+    local -ar _rhel_azure=(
+                        '9.2' '5.14.0-284.1'                '5.14.0-284.25.0'       'SAP Note #3323613'
+                        '8.8' '4.18.0-477.1'                '4.18.0-477.21.0'       'SAP Note #3323613'
+                        '7.9' '3.10.0-1160.1'               '3.10.0-1160.999'       'SAP Note #3323613'
+    )
 
-    local -ar _rhel_gcp=(\
-                        '10.0' '6.12.0-55.30.1'             '6.12.0-55.73.0'        'GCP all instances' \
-                        '8.10' '4.18.0-553.33.1'            '4.18.0-553.58.0'       'GCP x4,c3,c4' \
-                        )
+    local -ar _rhel_gcp=(
+                        '10.0' '6.12.0-55.30.1'             '6.12.0-55.73.0'        'GCP all instances'
+                        '8.10' '4.18.0-553.33.1'            '4.18.0-553.58.0'       'GCP x4,c3,c4'
+    )
 
-    local -ar _rhel_ibmpower=(\
-                        '9.2'   '5.14.0-284.1'              '5.14.0-284.21.0'       'SAP Note #3415906' \
-                        )
+    local -ar _rhel_ibmpower=(
+                        '9.2'   '5.14.0-284.1'              '5.14.0-284.21.0'       'SAP Note #3415906'
+    )
     # MODIFICATION SECTION<<
 
     # PRECONDITIONS
@@ -79,8 +79,8 @@ function check_0021_os_kernel_knownissues_rhel {
         LIB_FUNC_NORMALIZE_KERNEL "${OS_LEVEL}"
         kernelversion="${LIB_FUNC_NORMALIZE_KERNEL_RETURN}"
 
-        # i+=4 --> every 4th item
-        for ((i=0; i < ${#_rhel_all[@]}; i+=4)); do
+        # i += 4 --> every 4th item
+        for ((i = 0; i < ${#_rhel_all[@]}; i += 4)); do
 
             logTrace "<${FUNCNAME[0]}> # ${_rhel_all[$i]}>"
 
@@ -88,9 +88,9 @@ function check_0021_os_kernel_knownissues_rhel {
 
             [[ "${OS_VERSION}" != "${_rhel_release}"* ]] && continue #handle kernel with subversions correctly
 
-            _kernel_lower="${_rhel_all[$i+1]}"
-            _kernel_higher="${_rhel_all[$i+2]}"
-            _issue_id="${_rhel_all[$i+3]}"
+            _kernel_lower="${_rhel_all[$i + 1]}"
+            _kernel_higher="${_rhel_all[$i + 2]}"
+            _issue_id="${_rhel_all[$i + 3]}"
 
             LIB_FUNC_NORMALIZE_KERNEL "${_kernel_higher}"
             _kernel_higher="${LIB_FUNC_NORMALIZE_KERNEL_RETURN}"

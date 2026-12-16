@@ -28,16 +28,16 @@ function check_0007_os_hana_release_rhel {
                         '8.8' '2345'        '2.00.059.08'    '2.00.059.99'
 
                         '7.9' '234567'      '2.00.054.00'    '2.00.059.99'
-                        )
+    )
 
-    # local -ar _rhel_intel=(\
-    #                     '9.0' '67'          '2.00.067.01'    '2.00.099.99'   \
-    #                     '9.0' '2345'        '2.00.059.08'    '2.00.059.99'   \
-    #                     )
+    # local -ar _rhel_intel=(
+    #                     '9.0' '67'          '2.00.067.01'    '2.00.099.99'
+    #                     '9.0' '2345'        '2.00.059.08'    '2.00.059.99'
+    # )
 
-    # local -ar _rhel_ibmpower=(\
-    #                     '9.0' '67'          '2.00.067.01'    '2.00.067.04'   \
-    #                     '9.0' '2345'        '2.00.059.08'    '2.00.059.99'   \
+    # local -ar _rhel_ibmpower=(
+    #                     '9.0' '67'          '2.00.067.01'    '2.00.067.04'
+    #                     '9.0' '2345'        '2.00.059.08'    '2.00.059.99'
     #                     )
 
     local sapnote='2235581'
@@ -81,8 +81,8 @@ function check_0007_os_hana_release_rhel {
 
             _hana_curr=$(GET_HANA_ARRAY_KV "HANA_${sid}" 'release')
 
-            # i+=4 --> every 4th item
-            for ((i=0; i < ${#_rhel_all[@]}; i+=4)); do
+            # i += 4 --> every 4th item
+            for ((i = 0; i < ${#_rhel_all[@]}; i += 4)); do
 
                 logTrace "<${FUNCNAME[0]}> # ${_rhel_all[$i]}>"
 

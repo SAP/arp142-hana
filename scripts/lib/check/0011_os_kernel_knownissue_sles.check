@@ -64,15 +64,15 @@ function check_0011_os_kernel_knownissue_sles {
                         '15.7' '6.4.0-150700.51.1'          '6.4.0-150700.53.31.0'      'SUSE TID 000022286'
                         '15.7' '6.4.0-150700.53.3.1'        '6.4.0-150700.53.55.0'      'SUSE TID 000022558'
                         '15.7' '6.4.0-150700.53.3.1'        '6.4.0-150700.53.90.0'      'SUSE TID 000023122'
-                        )
+    )
 
     # local -ar _sles_4sap=(
     #                     '12.4' '4.12.14-94.38.1'        '4.12.14-95.24.0'   '#1880960 '
-    #                     )
+    # )
 
     # local -ar _sles_kvm_or_xen=(
     #                     '12.3' '4.4.120-94.17.1'        '4.4.180-94.103.0'  '#2859234'
-    #                     )
+    # )
 
     local -ar _sles_azure=(
                         '15.7' '6.4.0-150700.51.1'          '6.4.0-150700.53.90.0'      'SUSE TID 000023104'
@@ -82,7 +82,7 @@ function check_0011_os_kernel_knownissue_sles {
                         '15.5' '5.14.21-150500.53.2'        '5.14.21-150500.55.7.0'     'SAP Note #3323613'
                         '15.4' '5.14.21-150400.22.1'        '5.14.21-150400.24.60.0'    'SAP Note #3323613'
                         '15.4' '5.14.21-150400.22.1'        '5.14.21-150400.24.55.0'    'SAP Note #1928533, M832ixs_v2 only'
-                        )
+    )
 
     local -ar _sles_gcp=(
                         '16.0' '6.12.0-160000.33.1'     '6.12.0-160000.35.0'        'GCP x5,x4,c3,c4'
@@ -90,19 +90,19 @@ function check_0011_os_kernel_knownissue_sles {
                         '15.6' '6.4.0-150600.21.3'      '6.4.0-150600.23.38.0'      'GCP x5,x4,c3,c4'
                         '15.5' '5.14.21-150500.53.2'    '5.14.21-150500.55.94.0'    'GCP x5,x4,c3,c4'
                         '15.4' '5.14.21-150400.22.1'    '5.14.21-150400.24.161.0'   'GCP x5,x4,c3,c4'
-                        )
+    )
 
     local -ar _sles_ibmpower=(
                         '15.7' '6.4.0-150700.51.1'      '6.4.0-150700.53.55.0'      'SUSE TID 000022819'
                         '15.4' '5.14.21-150400.22.1'    '5.14.21-150400.24.11.0'    'SAP Note #3415906'
-                        )
+    )
 
     local -ar _sles_vmware=(
                         '15.7' '5.14.21-150500.53.2'    '6.4.0-150700.53.3.0'       'SUSE bsc#1237530'
                         '15.6' '6.4.0-150600.21.3'      '6.4.0-150600.23.47.1'      'SUSE bsc#1237530'
                         '15.5' '5.14.21-150500.53.2'    '5.14.21-150500.55.100.0'   'SUSE bsc#1237530'
                         '15.4' '5.14.21-150400.22.1'    '5.14.21-150400.24.161.0'   'SUSE bsc#1237530'
-                        )
+    )
     # MODIFICATION SECTION<<
 
     # PRECONDITIONS
@@ -127,7 +127,7 @@ function check_0011_os_kernel_knownissue_sles {
 
     #     _sles_all+=("${_sles_kvm_or_xen[@]}")
 
-    elif LIB_FUNC_IS_VIRT_VMWARE ; then
+    elif LIB_FUNC_IS_VIRT_VMWARE; then
 
         _sles_all+=("${_sles_vmware[@]}")
 
@@ -153,7 +153,7 @@ function check_0011_os_kernel_knownissue_sles {
         _kernel_curr="${OS_LEVEL}"
         LIB_FUNC_NORMALIZE_KERNELn _kernel_curr
 
-        # i+=4 --> every 4th item
+        # i += 4 --> every 4th item
         for ((i = 0; i < ${#_sles_all[@]}; i += 4)); do
 
             logTrace "<${FUNCNAME[0]}> # ${_sles_all[$i]}>"
