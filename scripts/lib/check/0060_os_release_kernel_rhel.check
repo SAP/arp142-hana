@@ -12,18 +12,18 @@ function check_0060_os_release_kernel_rhel {
     # MODIFICATION SECTION>>
     # array 'expected kernelversion' - must not have *.el suffix
     local -ar _rel_kernel_matrix=(
-                                        '10.2'  '6.12.0-211'
-                                        '10.0'  '6.12.0-55'
+                                    '10.2'  '6.12.0-211'
+                                    '10.0'  '6.12.0-55'
 
-                                        '9.6'   '5.14.0-570'
-                                        '9.4'   '5.14.0-427'
-                                        '9.2'   '5.14.0-284'
+                                    '9.6'   '5.14.0-570'
+                                    '9.4'   '5.14.0-427'
+                                    '9.2'   '5.14.0-284'
 
-                                        '8.10'  '4.18.0-553'
-                                        '8.8'   '4.18.0-477'
+                                    '8.10'  '4.18.0-553'
+                                    '8.8'   '4.18.0-477'
 
-                                        '7.9'   '3.10.0-1160'
-                        )
+                                    '7.9'   '3.10.0-1160'
+    )
 
     local -r sapnote='#2235581'
     # MODIFICATION SECTION<<
@@ -31,7 +31,7 @@ function check_0060_os_release_kernel_rhel {
     #2235581- SAP HANA: Supported Operating Systems
 
     # PRECONDITIONS
-    if ! LIB_FUNC_IS_RHEL ; then
+    if ! LIB_FUNC_IS_RHEL; then
 
         logCheckSkipped 'Linux distribution is not RHEL. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
@@ -51,9 +51,8 @@ function check_0060_os_release_kernel_rhel {
         kernelversion="${LIB_FUNC_NORMALIZE_KERNEL_RETURN}"
         #2.6.32-504.16.2.el6.x86_64 --> 2.6.32-504.16.2
 
-
-        # i+=2 --> every 2nd item
-        for ((i=0; i < ${#_rel_kernel_matrix[@]}; i+=2)); do
+        # i += 2 --> every 2nd item
+        for ((i = 0; i < ${#_rel_kernel_matrix[@]}; i += 2)); do
 
             release="${_rel_kernel_matrix[$i]}"
             logTrace "<${FUNCNAME[0]}> # ${release}>"
@@ -62,13 +61,13 @@ function check_0060_os_release_kernel_rhel {
 
             _handled=true
 
-            expected_kernel="${_rel_kernel_matrix[$i+1]}"
+            expected_kernel="${_rel_kernel_matrix[$i + 1]}"
 
             #substring - length as expected kernel version
             kernelversion=${kernelversion:0:${#expected_kernel}}
 
             # returns 0 if equal, 1 if first is higher, 2 if second is higher
-            if ! LIB_FUNC_COMPARE_VERSIONS "${kernelversion}" "${expected_kernel}" ; then
+            if ! LIB_FUNC_COMPARE_VERSIONS "${kernelversion}" "${expected_kernel}"; then
 
                 logCheckError "Linux kernel does NOT match RHEL release and must be changed (SAP Note ${sapnote:-}) (is: ${OS_VERSION} - ${OS_LEVEL}, must be: ${expected_kernel}.*)"
                 _retval=2
@@ -91,7 +90,6 @@ function check_0060_os_release_kernel_rhel {
         fi
 
     fi
-
 
     logDebug "<${BASH_SOURCE[0]}:${FUNCNAME[0]}> # RC=${_retval}"
     return ${_retval}

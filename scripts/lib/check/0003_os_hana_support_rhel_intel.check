@@ -21,7 +21,7 @@ function check_0003_os_hana_support_rhel_intel {
                         'Alibaba Cloud ECS'     '----------'
                         'Huawei Cloud'          '----------'
                         ''                      '---------9'              #all others, e.g. TDI, Bare-Metal
-                        )
+    )
 
     # array             'Platform'              '0123456789A' (Minor Release)
     local -ar _rhel_8=(
@@ -32,7 +32,7 @@ function check_0003_os_hana_support_rhel_intel {
                         'Alibaba Cloud ECS'     '-----------'
                         'Huawei Cloud'          '-----------'
                         ''                      '--------8-A'              #all others, e.g. TDI, Bare-Metal
-                        )
+    )
 
     # array             'Platform'              '0123456789A' (Minor Release)
     local -ar _rhel_9=(
@@ -43,7 +43,7 @@ function check_0003_os_hana_support_rhel_intel {
                         'Alibaba Cloud ECS'     '-----------'
                         'Huawei Cloud'          '-----------'
                         ''                      '--2-4-6----'              #all others, e.g. TDI, Bare-Metal
-                        )
+    )
 
     # array             'Platform'              '0123456789A' (Minor Release)
     local -ar _rhel_10=(
@@ -54,7 +54,7 @@ function check_0003_os_hana_support_rhel_intel {
                         'Alibaba Cloud ECS'     '-----------'
                         'Huawei Cloud'          '-----------'
                         ''                      '0-2--------'          #all others, e.g. TDI, Bare-Metal
-                        )
+    )
 
     local -r sapnote='#2235581'
     # MODIFICATION SECTION<<
@@ -65,7 +65,7 @@ function check_0003_os_hana_support_rhel_intel {
     local -a _rhel_matrix
 
     # PRECONDITIONS
-    if ! LIB_FUNC_IS_INTEL ; then
+    if ! LIB_FUNC_IS_INTEL; then
 
         logCheckSkipped 'Not running on Intel CPU. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
@@ -79,18 +79,15 @@ function check_0003_os_hana_support_rhel_intel {
 
         case "${OS_VERSION}" in
 
-        7.* )   _rhel_matrix+=("${_rhel_7[@]}") ;;
+            7.*) _rhel_matrix+=("${_rhel_7[@]}") ;;
+            8.*) _rhel_matrix+=("${_rhel_8[@]}") ;;
+            9.*) _rhel_matrix+=("${_rhel_9[@]}") ;;
+            10.*) _rhel_matrix+=("${_rhel_10[@]}") ;;
 
-        8.* )   _rhel_matrix+=("${_rhel_8[@]}") ;;
-
-        9.* )   _rhel_matrix+=("${_rhel_9[@]}") ;;
-
-        10.* )   _rhel_matrix+=("${_rhel_10[@]}") ;;
-
-        *)
-            logCheckError "RHEL version is NOT supported by SAP HANA (SAP Note ${sapnote:-}) (is: ${OS_VERSION})"
-            _retval=2
-            ;;
+            *)
+                logCheckError "RHEL version is NOT supported by SAP HANA (SAP Note ${sapnote:-}) (is: ${OS_VERSION})"
+                _retval=2
+                ;;
         esac
 
     fi
@@ -108,9 +105,9 @@ function check_0003_os_hana_support_rhel_intel {
 
         logTrace "<${FUNCNAME[0]}> # Platform  <${LIB_PLATF_VENDOR}> - OS.major <${OS_VERSION%%.*}>"
 
-        # i+=2 --> every 2nd item
+        # i += 2 --> every 2nd item
         local -i i
-        for ((i=0; i < ${#_rhel_matrix[@]}; i+=2)); do
+        for ((i = 0; i < ${#_rhel_matrix[@]}; i += 2)); do
 
             logTrace "<${FUNCNAME[0]}> # ${_rhel_matrix[$i]}>"
 
@@ -118,13 +115,13 @@ function check_0003_os_hana_support_rhel_intel {
 
             [[ "${LIB_PLATF_VENDOR}" != "${_platform}"* ]] && continue
 
-            _os_bit_pattern="${_rhel_matrix[$i+1]}"
+            _os_bit_pattern="${_rhel_matrix[$i + 1]}"
             _os_supported="${_os_bit_pattern:${_os_minor_version}:1}"
             _os_supported="${_os_supported/-/ff}"                       #replace - by ff=255 to handle 0 correctly
 
             logTrace "<${FUNCNAME[0]}> # BitPattern <${_os_bit_pattern}> - OS.minor <${_os_minor_version}> - supported? <0x${_os_supported}>"
 
-            if [[ $((0x${_os_supported})) -ne ${_os_minor_version} ]] ; then
+            if [[ $((0x${_os_supported})) -ne ${_os_minor_version} ]]; then
 
                 logCheckError "RHEL version is NOT supported by SAP HANA (SAP Note ${sapnote:-}) (is: ${OS_VERSION} @ ${LIB_PLATF_VENDOR})"
                 _retval=2

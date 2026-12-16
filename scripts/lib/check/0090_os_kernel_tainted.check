@@ -22,7 +22,7 @@ function check_0090_os_kernel_tainted {
     if [[ ${_retval} -eq 99 ]]; then
 
         local kernel_tainted
-        kernel_tainted=$(<"${path_to_kernel_tainted}")
+        kernel_tainted=$(< "${path_to_kernel_tainted}")
 
         if [[ ${kernel_tainted} -eq 0 ]]; then
 

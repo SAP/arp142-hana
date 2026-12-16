@@ -29,7 +29,7 @@ function check_0450_tunedprofiles-saphana_rhel {
     local sapnote
 
     # PRECONDITIONS
-    if ! LIB_FUNC_IS_RHEL ; then
+    if ! LIB_FUNC_IS_RHEL; then
 
         logCheckSkipped 'Linux distribution is not RHEL. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
@@ -38,17 +38,17 @@ function check_0450_tunedprofiles-saphana_rhel {
 
         case "${OS_VERSION}" in
 
-            7.9 )  _goodversion="${rhel79[0]}" ; sapnote="${rhel79[1]}" ;;
+            7.9)   _goodversion="${rhel79[0]}" ; sapnote="${rhel79[1]}" ;;
 
-            8.8 )  _goodversion="${rhel88[0]}" ; sapnote="${rhel88[1]}" ;;
+            8.8)   _goodversion="${rhel88[0]}" ; sapnote="${rhel88[1]}" ;;
             8.10)  _goodversion="${rhel8A[0]}" ; sapnote="${rhel8A[1]}" ;;
 
-            9.2 )  _goodversion="${rhel92[0]}" ; sapnote="${rhel92[1]}" ;;
-            9.4 )  _goodversion="${rhel94[0]}" ; sapnote="${rhel94[1]}" ;;
-            9.6 )  _goodversion="${rhel96[0]}" ; sapnote="${rhel96[1]}" ;;
+            9.2)  _goodversion="${rhel92[0]}" ; sapnote="${rhel92[1]}" ;;
+            9.4)  _goodversion="${rhel94[0]}" ; sapnote="${rhel94[1]}" ;;
+            9.6)  _goodversion="${rhel96[0]}" ; sapnote="${rhel96[1]}" ;;
 
-            10.0 )  _goodversion="${rhel100[0]}" ; sapnote="${rhel100[1]}" ;;
-            10.2 )  _goodversion="${rhel102[0]}" ; sapnote="${rhel102[1]}" ;;
+            10.0) _goodversion="${rhel100[0]}" ; sapnote="${rhel100[1]}" ;;
+            10.2) _goodversion="${rhel102[0]}" ; sapnote="${rhel102[1]}" ;;
 
             *)
                     logCheckWarning 'CHECK does not support RHEL release.' "(is: ${OS_VERSION}) - <${FUNCNAME[0]}>"
