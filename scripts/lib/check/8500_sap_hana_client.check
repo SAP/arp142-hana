@@ -8,13 +8,13 @@ function check_8500_sap_hana_client {
 
     # MODIFICATION SECTION>>
     local -r sapnote='#2941449'
-    local -r hanaclient_version_exp='2.30.32'
+    local -r hanaclient_version_exp='2.31.22'
     # MODIFICATION SECTION<<
 
     #2941449 - SAP HANA Client 2.0 Releases
 
     #PRECONDITION
-    if ! compgen -G "/usr/sap/???/hdbclient/manifest" &>/dev/null; then
+    if ! compgen -G "/usr/sap/???/hdbclient/manifest" &> /dev/null; then
 
         logCheckSkipped 'No SAP HANA Client found. Skipping' "<${FUNCNAME[0]}>"
         _retval=3
@@ -24,7 +24,7 @@ function check_8500_sap_hana_client {
         local hanaclient_version_curr
         local _sid
 
-        while read -r _client ; do
+        while read -r _client; do
 
             _sid="${_client:9:3}"
             hanaclient_version_curr="${_client##*fullversion: }"
@@ -44,13 +44,13 @@ function check_8500_sap_hana_client {
 
         if [[ ${_retval} -eq 99 ]]; then
 
-                logCheckOk "All SAP HANA Clients at recommended version (SAP Note ${sapnote:-})"
-                _retval=0
+            logCheckOk "All SAP HANA Clients at recommended version (SAP Note ${sapnote:-})"
+            _retval=0
 
-            else
+        else
 
-                logCheckWarning "NOT all SAP HANA Clients at recommended version (SAP Note ${sapnote:-})"
-                _retval=1
+            logCheckWarning "NOT all SAP HANA Clients at recommended version (SAP Note ${sapnote:-})"
+            _retval=1
 
         fi
 
