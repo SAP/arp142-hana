@@ -26,14 +26,13 @@ function check_5530_nfs_mount_nconnect {
     # https://learn.microsoft.com/en-us/azure/azure-netapp-files/performance-linux-mount-options#nconnect
     # https://docs.cloud.google.com/sap/docs/filers-for-sap#nfs_protocol_support —> only for NFS v3
 
-
     # PRECONDITIONS
     if ! _nfs_mounts=$(grep -soE "${_rxHANAmounts}" /proc/mounts); then
 
         logCheckSkipped "No HANA NFS filesystem mounted (SAP Note ${sapnote:-}). Skipping" "<${FUNCNAME[0]}>"
         _retval=3
 
-    elif LIB_FUNC_IS_CLOUD_AMAZON ; then
+    elif LIB_FUNC_IS_CLOUD_AMAZON; then
 
         _rx_reco_nconnect_data='nconnect=4'
         _rx_reco_nconnect_log='nconnect=2'
@@ -43,16 +42,16 @@ function check_5530_nfs_mount_nconnect {
     fi
     if [[ ${_retval} -eq 99 ]]; then
 
-        if LIB_FUNC_IS_SLES ; then
+        if LIB_FUNC_IS_SLES; then
 
             case "${OS_VERSION}" in
-                12.[0-4] | 15.[0-1] )   nconnect_supported=false ;;
+                12.[0-4] | 15.[0-1])   nconnect_supported=false ;;
             esac
 
-        elif LIB_FUNC_IS_RHEL ; then
+        elif LIB_FUNC_IS_RHEL; then
 
             case "${OS_VERSION}" in
-                7.* | 8.[0-3] )         nconnect_supported=false ;;
+                7.* | 8.[0-3])         nconnect_supported=false ;;
             esac
 
         fi
@@ -66,13 +65,13 @@ function check_5530_nfs_mount_nconnect {
         logCheckInfo 'Only applicable for SAP Persistence stored on Netapp NFS!'
         logCheckInfo '---'
 
-        while read -r nfs_mount ; do
+        while read -r nfs_mount; do
 
             logTrace "<${FUNCNAME[0]}> # <${nfs_mount}>"
 
             if ! ${nconnect_supported}; then
 
-                if LIB_FUNC_STRINGCONTAIN "${nfs_mount}" 'nconnect' ; then
+                if LIB_FUNC_STRINGCONTAIN "${nfs_mount}" 'nconnect'; then
 
                     logCheckError "NFS mount option nconnect NOT supported for OS <${nfs_mount// */}>"
                     _retval=2
@@ -83,10 +82,10 @@ function check_5530_nfs_mount_nconnect {
             fi
 
             case "${nfs_mount// */}" in
-                '/hana/data'* )      : "${_rx_reco_nconnect_data}" ;;
-                '/hana/log'* )       : "${_rx_reco_nconnect_log}" ;;
-                '/hana/shared'* )    : "${_rx_reco_nconnect_shared}" ;;
-                '/usr/sap'* )        : "${_rx_reco_nconnect_usrsap}" ;;
+                '/hana/data'*)      : "${_rx_reco_nconnect_data}" ;;
+                '/hana/log'*)       : "${_rx_reco_nconnect_log}" ;;
+                '/hana/shared'*)    : "${_rx_reco_nconnect_shared}" ;;
+                '/usr/sap'*)        : "${_rx_reco_nconnect_usrsap}" ;;
             esac
             _rx_reco_nconnect="$_"
 
@@ -98,7 +97,6 @@ function check_5530_nfs_mount_nconnect {
             fi
 
         done <<< "${_nfs_mounts}"
-
 
         if [[ ${_retval} -eq 99 ]]; then
 

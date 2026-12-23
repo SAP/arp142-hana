@@ -128,16 +128,16 @@ function check_8050_hana_revision_infra_issues {
 
                         '7'     '2.00.070.00'    '2.00.079.11'  '3846785'
                         '8'     '2.00.080.00'    '2.00.089.06'  '3846785'
-                        )
+    )
 
     local -ar _hana_intel=(
                         '7'     '2.00.070.00'    '2.00.079.06'  '3610237'
                         '8'     '2.00.080.00'    '2.00.087.00'  '3610237'
-                        )
+    )
 
     local -ar _hana_ibmpower=(
                         '8'     '2.00.080.00'    '2.00.082.00'  '3573023'
-                        )
+    )
 
     local sapnote=''
     # MODIFICATION SECTION<<
@@ -175,8 +175,8 @@ function check_8050_hana_revision_infra_issues {
 
             _sid_listed=false
 
-            # i+=4 --> every 4th item
-            for ((i=0; i < ${#_hana_all[@]}; i+=4)); do
+            # i += 4 --> every 4th item
+            for ((i = 0; i < ${#_hana_all[@]}; i += 4)); do
 
                 logTrace "<${FUNCNAME[0]}> # ${_hana_all[$i]}>"
 
