@@ -9,21 +9,24 @@ function check_0450_tunedprofiles-saphana_rhel {
     # <1y old package or concrete newer version listed in any note
     # https://access.redhat.com/downloads/content/tuned-profiles-sap-hana/noarch/package-latest
 
+    # Why is SAP HANA performance degraded despite the `sap-hana` tuned profile being enabled, on newer Intel CPUs?
+    # https://access.redhat.com/kb/7150494
+
     # MODIFICATION SECTION>>
     local -ar rhel79=( '2.11.0-13.el7_9.0'  '#2292690' )
-    local -ar rhel88=( '2.20.0-2.el8_8.2'   '#2777782' )
-    local -ar rhel8A=( '2.22.1-7.el8'       '#2777782' )
-    local -ar rhel92=( '2.99.99-99.el9'       '#3108302' )
-    local -ar rhel94=( '2.99.99-99.el9'       '#3108302' )
-    local -ar rhel96=( '2.99.99-99.el9'       '#3108302' )
-    local -ar rhel100=( '2.99.99-99.el10'     '#3562919' )
-    local -ar rhel102=( '2.27.0-2.el10_2'     '#3562919' )
+    local -ar rhel88=( '2.20.0-2.el8_8.2'   '#2772999' )
+    local -ar rhel8A=( '2.22.1-7.el8'       '#2772999' )
+    local -ar rhel92=( '2.99.99-99.el9'       '#3108316' )
+    local -ar rhel94=( '2.99.99-99.el9'       '#3108316' )
+    local -ar rhel96=( '2.99.99-99.el9'       '#3108316' )
+    local -ar rhel100=( '2.99.99-99.el10'     '#3562909' )
+    local -ar rhel102=( '2.27.0-2.el10_2'     '#3562909' )
     # MODIFICATION SECTION<<
 
     # 2292690 - SAP HANA DB: Recommended OS settings for RHEL 7
-    # 2777782 - SAP HANA DB: Recommended OS Settings for RHEL 8
-    # 3108302 - SAP HANA DB: Recommended OS Settings for RHEL 9
-    # 3562919 - SAP HANA DB: Recommended OS Settings for RHEL 10
+    # 2772999 - Red Hat Enterprise Linux 8.x: Installation and Configuration
+    # 3108316 - Red Hat Enterprise Linux 9.x: Installation and Configuration
+    # 3562909 - Red Hat Enterprise Linux 10.x: Installation and Configuration
 
     local _goodversion
     local sapnote
