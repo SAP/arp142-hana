@@ -94,6 +94,7 @@ Use these helper functions for platform-specific logic (defined across `saphana-
 
 ### Testing Framework
 - **Unit tests**: Uses bashunit framework in `scripts/tests/`
+- **bashunit docs (LLM-friendly, full)**: https://bashunit.com/llms-full.txt (index: https://bashunit.com/llms.txt) - consult for flags, parallel mode, annotations and directives
 - **Test runner**: `scripts/tests/bashunit` executes all bashunit tests (`*.bashunit.sh`)
 - **Mocking**: Tests use `saphana-logger-stubs` for logging functions
 - **CI**: Tests run in GitHub Actions
@@ -109,6 +110,7 @@ bash ./bashunit ./check/*.bashunit.sh      # Only check tests
 Tests for check functions use bashunit conventions. **CRITICAL**: The guard variable goes inside `set_up_before_script()` and uses the format `_NNNN_test_loaded` (abbreviated, NOT the full check name):
 ```bash
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -185,7 +187,7 @@ See `scripts/tests/check/README.md` and `scripts/tests/check/_TEMPLATE.bashunit.
 ### CI/CD Pipeline (GitHub Actions)
 - **CI** (`CI.yml`): Runs on all pushes and PRs to `main`. Steps:
   - ShellCheck on `scripts/bin/saphana-*`, `scripts/bin/lib*`, and all `*.check` files
-  - bashunit tests with JUnit XML reports (uploaded as artifacts)
+  - bashunit tests (failures are annotated automatically in GitHub Actions; `--parallel` is not enabled in CI yet)
   - bashate code format checking
   - shfmt format checking (non-blocking, uses `|| true`)
 - **CD** (`CD.yml`): Triggered on version tags. Creates RPM, tar.xz, and tar.gz release artifacts with checksums.

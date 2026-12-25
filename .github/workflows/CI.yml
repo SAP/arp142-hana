@@ -14,7 +14,6 @@ on:
 # Minimal required permissions (hardened: default GITHUB_TOKEN is read-only)
 permissions:
   contents: read  # for actions/checkout
-  actions: write  # for actions/upload-artifact
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -58,17 +57,15 @@ jobs:
       # Run bashunit tests
       - name: Run unit tests (bashunit)
         run: |
-          bash ./bashunit test --fail-on-risky --log-junit test-results-global.xml ./*.bashunit.sh
-          bash ./bashunit test --fail-on-risky --log-junit test-results-checks.xml ./check/*.bashunit.sh
+          set +e
+          bash ./bashunit test --fail-on-risky ./*.bashunit.sh
+          global_rc=$?
+          bash ./bashunit test --fail-on-risky ./check/*.bashunit.sh
+          checks_rc=$?
+          if [[ ${global_rc} -ne 0 || ${checks_rc} -ne 0 ]]; then
+            exit 1
+          fi
         working-directory: ./scripts/tests
-
-      - name: Upload JUnit XML results
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: |
-            **/tests/test-results-global.xml
-            **/tests/test-results-checks.xml
 
       # Runs a set of commands using the runners shell - requires pip install bashate
       - name: Code format checking - bashate
