@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
 # bashunit test for check_3411_network_tuning_azure
 #------------------------------------------------------------------
@@ -9,20 +10,18 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-# CRITICAL: Use a test-specific guard variable
 [[ -n "${_3411_network_tuning_azure_test_loaded:-}" ]] && return 0
 _3411_network_tuning_azure_test_loaded=true
 
-# Mock functions
-LIB_FUNC_IS_CLOUD_MICROSOFT() { return 0 ; }
-
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function set_up_before_script() {
 
     set +eE
-
-    [[ -n "${_3411_test_sourced:-}" ]] && return 0
-    _3411_test_sourced=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -60,10 +59,8 @@ function test_all_ok() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok), got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_wrong_congestion_control_warning() {
@@ -76,10 +73,8 @@ function test_wrong_congestion_control_warning() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning), got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_wrong_qdisc_warning() {
@@ -92,10 +87,8 @@ function test_wrong_qdisc_warning() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning), got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_wrong_tcp_frto_warning() {
@@ -108,10 +101,8 @@ function test_wrong_tcp_frto_warning() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning), got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_wrong_netdev_budget_warning() {
@@ -124,10 +115,8 @@ function test_wrong_netdev_budget_warning() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning), got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_netdev_budget_higher_ok() {
@@ -140,26 +129,22 @@ function test_netdev_budget_higher_ok() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for netdev_budget >= recommended, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_not_azure_skip() {
 
     #arrange
-    LIB_FUNC_IS_CLOUD_MICROSOFT() { return 1 ; }
+    bashunit::mock LIB_FUNC_IS_CLOUD_MICROSOFT false
 
     #act
     check_3411_network_tuning_azure
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skip) for non-Azure, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_all_wrong_warning() {
@@ -175,8 +160,6 @@ function test_all_wrong_warning() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) when all settings are wrong, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,12 +7,17 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
+[[ -n "${_2510_kernel_semaphores_test_loaded:-}" ]] && return 0
+_2510_kernel_semaphores_test_loaded=true
+
 # Mock variables
 path_to_kernel_sem=''
 
-# Mock functions
-LIB_FUNC_IS_RHEL() { return 1 ; }
-
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function test_recommended_values() {
 
@@ -26,12 +27,28 @@ function test_recommended_values() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for recommended values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
+}
+
+function test_rhel79_recommended_values() {
+
+    #arrange
+    bashunit::mock LIB_FUNC_IS_RHEL true
+    OS_VERSION='7.9'
+    echo "1250 256000 100 1024" > "${PROGRAM_DIR}/mock_kernel_sem"
+    path_to_kernel_sem="${PROGRAM_DIR}/mock_kernel_sem"
+
+    #act
+    check_2510_kernel_semaphores
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" "RHEL 7.9"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_semmsl_too_low() {
@@ -42,12 +59,11 @@ function test_semmsl_too_low() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SEMMSL too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_semmns_too_low() {
@@ -58,12 +74,11 @@ function test_semmns_too_low() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SEMMNS too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_semopm_too_low() {
@@ -74,12 +89,11 @@ function test_semopm_too_low() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SEMOPM too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_semmni_too_low() {
@@ -90,12 +104,11 @@ function test_semmni_too_low() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SEMMNI too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_multiple_values_too_low() {
@@ -106,12 +119,11 @@ function test_multiple_values_too_low() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for multiple values too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_all_values_higher_than_recommended() {
@@ -122,12 +134,11 @@ function test_all_values_higher_than_recommended() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for all values higher than recommended"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_semmsl_higher() {
@@ -138,12 +149,11 @@ function test_semmsl_higher() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SEMMSL higher"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_semmns_higher() {
@@ -154,12 +164,11 @@ function test_semmns_higher() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SEMMNS higher"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mixed_some_low_some_ok() {
@@ -170,12 +179,11 @@ function test_mixed_some_low_some_ok() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for mixed some low some ok"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_insufficient_parameters() {
@@ -186,12 +194,11 @@ function test_insufficient_parameters() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for insufficient parameters"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_boundary_values_exact_match() {
@@ -202,12 +209,11 @@ function test_boundary_values_exact_match() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for boundary values exact match"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_boundary_values_one_above() {
@@ -218,12 +224,11 @@ function test_boundary_values_one_above() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for boundary values one above"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_boundary_values_one_below() {
@@ -234,12 +239,11 @@ function test_boundary_values_one_below() {
 
     #act
     check_2510_kernel_semaphores
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for boundary values one below"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 
@@ -247,10 +251,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_2510_test_loaded:-}" ]] && return 0
-    _2510_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -263,6 +263,8 @@ function set_up_before_script() {
 function set_up() {
 
     # Default path - can be overridden by individual tests
+    OS_VERSION=''
+    LIB_FUNC_IS_RHEL() { return 1; }
     path_to_kernel_sem="/proc/sys/kernel/sem"
     echo "32000 1024000000 500 32000" > "${PROGRAM_DIR}/mock_kernel_sem"
 

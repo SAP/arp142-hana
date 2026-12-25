@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,11 +7,19 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
+[[ -n "${_0090_os_kernel_tainted_test_loaded:-}" ]] && return 0
+_0090_os_kernel_tainted_test_loaded=true
+
 # Mock path for kernel tainted
 path_to_kernel_tainted=''
 path_to_module_taint=''
 mock_module_taint_dir=''
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function test_kernel_tainted_set0_untainted_ok() {
 
@@ -24,12 +28,11 @@ function test_kernel_tainted_set0_untainted_ok() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for untainted kernel"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_kernel_tainted_set1_tainted_error() {
@@ -39,12 +42,11 @@ function test_kernel_tainted_set1_tainted_error() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for tainted kernel (flag 1)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_kernel_tainted_set8_tainted_warning() {
@@ -54,12 +56,11 @@ function test_kernel_tainted_set8_tainted_warning() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for tainted kernel (flag 8)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_kernel_tainted_set_non_listed_tainted_warning() {
@@ -69,12 +70,11 @@ function test_kernel_tainted_set_non_listed_tainted_warning() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for tainted kernel (non-listed flag)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_kernel_tainted_set15_tainted_error() {
@@ -84,12 +84,11 @@ function test_kernel_tainted_set15_tainted_error() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for tainted kernel (flag 15)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_kernel_tainted_set1_lists_tainting_modules() {
@@ -111,11 +110,11 @@ function test_kernel_tainted_set1_lists_tainting_modules() {
 
     #act
     check_0090_os_kernel_tainted
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for tainted kernel (flag 1)"
-    fi
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
     if [[ "${captured_error}" != *"hv_netvsc:X"* ]]; then
         bashunit::fail "Expected tainting module to be listed in output"
     fi
@@ -136,10 +135,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_0090_test_loaded:-}" ]] && return 0
-    _0090_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"

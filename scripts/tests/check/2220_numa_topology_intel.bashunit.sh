@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,14 +7,19 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
+[[ -n "${_2220_numa_topology_intel_test_loaded:-}" ]] && return 0
+_2220_numa_topology_intel_test_loaded=true
+
 # Mock variables
 is_intel=1
 LIB_PLATF_CPU_SOCKETS=8
 path_to_numa_distance=''
 
-# Mock functions
-LIB_FUNC_IS_INTEL() { return ${is_intel} ; }
-
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function test_not_intel_cpu() {
 
@@ -28,12 +29,11 @@ function test_not_intel_cpu() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for not Intel CPU"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_sockets_unknown() {
@@ -44,12 +44,11 @@ function test_sockets_unknown() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for sockets unknown"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_less_than_8_sockets() {
@@ -60,12 +59,11 @@ function test_less_than_8_sockets() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for less than 8 sockets"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_exactly_8_sockets() {
@@ -78,12 +76,11 @@ function test_exactly_8_sockets() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for exactly 8 sockets"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_more_than_8_sockets() {
@@ -96,12 +93,11 @@ function test_more_than_8_sockets() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for more than 8 sockets"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_numa_distance_file_not_found() {
@@ -113,12 +109,11 @@ function test_numa_distance_file_not_found() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for NUMA distance file not found"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_incorrect_numa_pattern_exact_match() {
@@ -131,12 +126,11 @@ function test_incorrect_numa_pattern_exact_match() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for incorrect NUMA pattern"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_incorrect_numa_pattern_12sockets() {
@@ -149,12 +143,11 @@ function test_incorrect_numa_pattern_12sockets() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for incorrect NUMA pattern 12 sockets"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_correct_numa_topology_different_pattern() {
@@ -167,12 +160,11 @@ function test_correct_numa_topology_different_pattern() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for correct NUMA topology different pattern"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_correct_numa_topology_different_values() {
@@ -185,12 +177,11 @@ function test_correct_numa_topology_different_values() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for correct NUMA topology different values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_numa_file_read_error() {
@@ -204,12 +195,11 @@ function test_numa_file_read_error() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for NUMA file read error"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_numa_pattern_single_digit_differences() {
@@ -222,12 +212,11 @@ function test_numa_pattern_single_digit_differences() {
 
     #act
     check_2220_numa_topology_intel
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for NUMA pattern single digit differences"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 
@@ -235,10 +224,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_2220_test_loaded:-}" ]] && return 0
-    _2220_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -252,6 +237,7 @@ function set_up() {
 
     # Default settings - can be overridden by individual tests
     is_intel=1
+    LIB_FUNC_IS_INTEL() { return ${is_intel} ; }
     LIB_PLATF_CPU_SOCKETS=8
     path_to_numa_distance="/sys/devices/system/node/node0/distance"
 

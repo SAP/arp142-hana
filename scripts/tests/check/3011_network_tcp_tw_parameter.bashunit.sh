@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
 set -u  # treat unset variables as an error
 
@@ -10,6 +7,9 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     PROGRAM_DIR="${BASH_SOURCE[0]%/*}"
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
+
+[[ -n "${_3011_network_tcp_tw_parameter_test_loaded:-}" ]] && return 0
+_3011_network_tcp_tw_parameter_test_loaded=true
 
 # Mock variables
 is_sles=1
@@ -23,23 +23,29 @@ mock_tcp_tw_recycle_exists=true
 LIB_FUNC_IS_SLES() { return ${is_sles} ; }
 LIB_FUNC_IS_RHEL() { return ${is_rhel} ; }
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
+
 # Create mock proc directory structure
 create_mock_files() {
-    mkdir -p "${PROGRAM_DIR}/mock_proc/sys/net/ipv4"
-    echo "${mock_tcp_tw_reuse_value}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_tw_reuse"
+    mkdir -p "${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4"
+    echo "${mock_tcp_tw_reuse_value}" > "${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4/tcp_tw_reuse"
 
     if ${mock_tcp_tw_recycle_exists}; then
-        echo "${mock_tcp_tw_recycle_value}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_tw_recycle"
+        echo "${mock_tcp_tw_recycle_value}" > "${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4/tcp_tw_recycle"
     else
-        rm -f "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_tw_recycle"
+        rm -f "${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4/tcp_tw_recycle"
     fi
 }
 
 # Helper function to be called in each test after setting variables
 setup_test() {
     create_mock_files
-    export path_to_tcp_tw_reuse="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_tw_reuse"
-    export path_to_tcp_tw_recycle="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_tw_recycle"
+    export path_to_tcp_tw_reuse="${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4/tcp_tw_reuse"
+    export path_to_tcp_tw_recycle="${PROGRAM_DIR}/mock_proc_3011/sys/net/ipv4/tcp_tw_recycle"
     export OS_VERSION
 }
 
@@ -57,12 +63,11 @@ function test_sles_12_4_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES 12.4 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_sles_12_4_wrong_reuse_value() {
@@ -78,12 +83,11 @@ function test_sles_12_4_wrong_reuse_value() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for SLES 12.4 wrong reuse value"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_sles_12_4_wrong_recycle_value() {
@@ -99,12 +103,11 @@ function test_sles_12_4_wrong_recycle_value() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for SLES 12.4 wrong recycle value"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_sles_15_2_correct_values() {
@@ -120,12 +123,11 @@ function test_sles_15_2_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES 15.2 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_sles_15_2_wrong_reuse_value() {
@@ -141,12 +143,11 @@ function test_sles_15_2_wrong_reuse_value() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for SLES 15.2 wrong reuse value"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_sles_15_2_reuse_value_1() {
@@ -162,12 +163,11 @@ function test_sles_15_2_reuse_value_1() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for SLES 15.2 reuse value 1"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_rhel_7_9_correct_values() {
@@ -183,12 +183,11 @@ function test_rhel_7_9_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL 7.9 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "RHEL 7.9"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_rhel_8_0_correct_values() {
@@ -204,12 +203,11 @@ function test_rhel_8_0_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL 8.0 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "RHEL 8.0"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_rhel_8_1_correct_values() {
@@ -225,12 +223,11 @@ function test_rhel_8_1_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL 8.1 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "RHEL 8.1"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_rhel_8_1_wrong_reuse_value() {
@@ -246,12 +243,11 @@ function test_rhel_8_1_wrong_reuse_value() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for RHEL 8.1 wrong reuse value"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "RHEL 8.1"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_tcp_tw_recycle_not_available() {
@@ -266,12 +262,11 @@ function test_tcp_tw_recycle_not_available() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for tcp_tw_recycle not available"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_both_parameters_wrong() {
@@ -287,12 +282,11 @@ function test_both_parameters_wrong() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for both parameters wrong"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_sles_15_1_boundary() {
@@ -308,12 +302,11 @@ function test_sles_15_1_boundary() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES 15.1 boundary"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_rhel_9_6_correct_values() {
@@ -329,12 +322,11 @@ function test_rhel_9_6_correct_values() {
 
     #act
     check_3011_network_tcp_tw_parameter
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL 9.6 correct values"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "RHEL 9.6"
+    assert_exit_code 0 '' "${rc}"
 }
 
 
@@ -342,10 +334,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_3011_test_loaded:-}" ]] && return 0
-    _3011_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -369,5 +357,5 @@ function set_up() {
 
 function tear_down() {
     # Clean up mock files
-    rm -rf "${PROGRAM_DIR}/mock_proc"
+    rm -rf "${PROGRAM_DIR}/mock_proc_3011"
 }
