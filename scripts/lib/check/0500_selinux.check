@@ -69,7 +69,7 @@ function check_0500_selinux {
     # CHECK
     if [[ ${_retval} -eq 99 ]]; then
 
-        local selinux_mode="${TEST_SELINUX_MODE:-$(/usr/sbin/getenforce)}"
+        local selinux_mode="${TEST_SELINUX_MODE-$(/usr/sbin/getenforce)}"
 
         if LIB_FUNC_STRINGCONTAIN "${allowed_modes}" "${selinux_mode}"; then
 
