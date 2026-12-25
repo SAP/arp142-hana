@@ -7,18 +7,18 @@ function check_0000_os_support_sles {
     local -i _retval=99
 
     # MODIFICATION SECTION>>
-    # array             'support general end'  'ESPOS end'   'LTSS end'
-                        # '11.4' '31 Mar 2019' '31 Mar 2019' '31 Mar 2022'
-                        # '12.4' '30 Jun 2020' '30 Jun 2023' '30 Jun 2023'
-                        # '15.3' '31 Dec 2022' '31 Dec 2025' '31 Dec 2025'
+    # rows: release | support general end | ESPOS end | LTSS end
+                        # '11.4 | 31 Mar 2019 | 31 Mar 2019 | 31 Mar 2022'
+                        # '12.4 | 30 Jun 2020 | 30 Jun 2023 | 30 Jun 2023'
+                        # '15.3 | 31 Dec 2022 | 31 Dec 2025 | 31 Dec 2025'
 
     local -ar _sles_all=(
-                        '12.5' '31 Oct 2024' '31 Oct 2024' '31 Oct 2027'
-                        '15.4' '31 Dec 2023' '31 Dec 2026' '31 Dec 2026'
-                        '15.5' '31 Dec 2024' '31 Dec 2027' '31 Dec 2027'
-                        '15.6' '31 Dec 2025' '31 Dec 2028' '31 Dec 2028'
-                        '15.7' '31 Jul 2031' '31 Jul 2034' '31 Jul 2034'
-                        '16.0' '30 Nov 2027' '30 Nov 2030' '30 Nov 2030'
+                        '15.7 | 31 Jul 2031 | 31 Jul 2034 | 31 Jul 2034'
+                        '15.6 | 31 Dec 2025 | 31 Dec 2028 | 31 Dec 2028'
+                        '15.5 | 31 Dec 2024 | 31 Dec 2027 | 31 Dec 2027'
+                        '15.4 | 31 Dec 2023 | 31 Dec 2026 | 31 Dec 2026'
+                        '16.0 | 30 Nov 2027 | 30 Nov 2030 | 30 Nov 2030'
+                        '12.5 | 31 Oct 2024 | 31 Oct 2024 | 31 Oct 2027'
     )
     #ESPOS/LTSS end for last SP not known - take from above - to be adjusted
 
@@ -38,7 +38,7 @@ function check_0000_os_support_sles {
 
         case "${OS_VERSION}" in
 
-            11.* | 12.[0-4] | 15.[0-3])
+            11.* | 12.[0-4] | 15.[0-4])
                 logCheckError "SLES version has reached its end of lifetime by SUSE and must be upgraded (SAP Note ${sapnote:-}) (is: ${OS_VERSION})"
                 _retval=2
                         ;;
@@ -64,44 +64,57 @@ function check_0000_os_support_sles {
         local _support_type
         local _support_type_short
 
+        local _sles_entry
         local _handled=false
+        local _end_general_date
+        local _end_espos_date
 
-        # i += 4 --> every 4th item
-        for ((i = 0; i < ${#_sles_all[@]}; i += 4)); do
+        for _sles_entry in "${_sles_all[@]}"; do
 
-            logTrace "<${FUNCNAME[0]}> # ${_sles_all[$i]}>"
+            _sles_release="${_sles_entry%% *}"
+            logTrace "<${FUNCNAME[0]}> # ${_sles_release}>"
 
-            _sles_release="${_sles_all[$i]}"
-
-            [[ "${OS_VERSION}" != "${_sles_release}"* ]] && continue    #handle kernel with subversions correctly
+            [[ "${OS_VERSION}" != "${_sles_release}"* ]] && continue
             _handled=true
+
+            IFS='|' read -r _sles_release _end_general_date _end_espos_date _end_ltss_date <<< "${_sles_entry}"
+            _sles_release=$(LIB_FUNC_TRIM "${_sles_release}")
+            _end_general_date=$(LIB_FUNC_TRIM "${_end_general_date}")
+            _end_espos_date=$(LIB_FUNC_TRIM "${_end_espos_date}")
+            _end_ltss_date=$(LIB_FUNC_TRIM "${_end_ltss_date}")
 
             if ! LIB_FUNC_IS_SLES4SAP; then
 
                 _sles_type='SLES'
                 _support_type='general support'
                 _support_type_short='GS'
-                _end_support_date="${_sles_all[$i + 1]}"                  #GSE in case of SLES
+                _end_support_date="${_end_general_date}"                  #GSE in case of SLES
 
             else
 
                 _sles_type='SLES4SAP'
                 _support_type='Extended SPO support'
                 _support_type_short='ESPOS'
-                _end_support_date="${_sles_all[$i + 2]}"                  #ESPOS in case of SLES4SAP
+                _end_support_date="${_end_espos_date}"                    #ESPOS in case of SLES4SAP
 
             fi
 
-            _end_ltss_date="${_sles_all[$i + 3]}"
-
             local _ltss_active=false
-            [[ -f '/etc/products.d/SLES-LTSS.prod' ]] && _ltss_active=true
+            #TEST_VARIABLE only required for UNIT TESTING
+            if [[ -n ${TEST_LTSS_ACTIVE:-} ]]; then
+                [[ ${TEST_LTSS_ACTIVE} == true ]] && _ltss_active=true
+            elif [[ -f '/etc/products.d/SLES-LTSS.prod' ]]; then
+                _ltss_active=true
+            fi
 
-            local ft_today
+            local ft_today="${TEST_TODAY:-}"
             local ft_end_support
             local ft_end_ltss_date
 
-            printf -v ft_today '%(%Y%m%d)T' '-1'                        # = 20200331
+            #TEST_VARIABLE only required for UNIT TESTING
+            if [[ -z ${ft_today} ]]; then
+                printf -v ft_today '%(%Y%m%d)T' '-1'
+            fi
             ft_end_ltss_date=$(date -d "${_end_ltss_date}" +"%Y%m%d")   # = 20201131
             ft_end_support=$(date -d "${_end_support_date}" +"%Y%m%d")  # = 20191101
 

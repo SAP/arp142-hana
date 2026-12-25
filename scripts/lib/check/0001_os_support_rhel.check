@@ -7,26 +7,26 @@ function check_0001_os_support_rhel {
     local -i _retval=99
 
     # MODIFICATION SECTION>>
-    # array 'REL'   'support general end'  'extended support end (E4S)'
+    # rows: release | general support end | extended support end (E4S)
 
-                        # '8.7' 'no support '    'by SAP HANA'
-                        # '8.9' 'no support '    'by SAP HANA'
+                        # '8.7  | no support  | by SAP HANA'
+                        # '8.9  | no support  | by SAP HANA'
 
-                        # '9.1' 'no support '    'by SAP HANA'
-                        # '9.3' 'no support '    'by SAP HANA'
-                        # '9.5' 'no support '    'by SAP HANA'
-                        # '9.0'   '30 Nov 2022'   '31 May 2026'
-                        # '8.6'   '30 Nov 2022'   '31 May 2026'
+                        # '9.1  | no support  | by SAP HANA'
+                        # '9.3  | no support  | by SAP HANA'
+                        # '9.5  | no support  | by SAP HANA'
+                        # '9.0  | 30 Nov 2022 | 31 May 2026'
+                        # '8.6  | 30 Nov 2022 | 31 May 2026'
 
     local -ar _rhel_all=(
-                        '10.2'  '30 Nov 2026'   '31 May 2032'
-                        '10.0'  '30 Nov 2025'   '31 May 2029'
-                        '9.6'   '30 Nov 2025'   '31 May 2029'
-                        '9.4'   '30 Nov 2024'   '30 Apr 2028'
-                        '9.2'   '30 Nov 2023'   '31 May 2027'
-                        '8.10'  '31 May 2029'   '31 May 2032'
-                        '8.8'   '30 Nov 2023'   '31 May 2027'
-                        '7.9'   '31 Mar 2021'   '30 Jun 2028'
+                        '10.2 | 30 Nov 2026 | 31 May 2032'
+                        '10.0 | 30 Nov 2025 | 31 May 2029'
+                        '9.6  | 30 Nov 2025 | 31 May 2029'
+                        '9.4  | 30 Nov 2024 | 30 Apr 2028'
+                        '9.2  | 30 Nov 2023 | 31 May 2027'
+                        '8.10 | 31 May 2029 | 31 May 2032'
+                        '8.8  | 30 Nov 2023 | 31 May 2027'
+                        '7.9  | 31 Mar 2021 | 30 Jun 2028'
     )
 
     local -r sapnote='#936887'
@@ -69,17 +69,21 @@ function check_0001_os_support_rhel {
 
         local _rhel_type
 
+        local _rhel_entry
         local _handled=false
 
-        # i += 3 --> every 3rd item
-        for ((i = 0; i < ${#_rhel_all[@]}; i += 3)); do
+        for _rhel_entry in "${_rhel_all[@]}"; do
 
-            logTrace "<${FUNCNAME[0]}> # ${_rhel_all[$i]}>"
+            _rhel_release="${_rhel_entry%% *}"
+            logTrace "<${FUNCNAME[0]}> # ${_rhel_release}>"
 
-            _rhel_release="${_rhel_all[$i]}"
-
-            [[ "${OS_VERSION}" != "${_rhel_release}"* ]] && continue    #handle kernel with subversions correctly
+            [[ "${OS_VERSION}" != "${_rhel_release}"* ]] && continue
             _handled=true
+
+            IFS='|' read -r _rhel_release _end_support_date _end_e4s_date <<< "${_rhel_entry}"
+            _rhel_release=$(LIB_FUNC_TRIM "${_rhel_release}")
+            _end_support_date=$(LIB_FUNC_TRIM "${_end_support_date}")
+            _end_e4s_date=$(LIB_FUNC_TRIM "${_end_e4s_date}")
 
             if ! LIB_FUNC_IS_RHEL4SAP; then
                 _rhel_type='RHEL'
@@ -87,14 +91,14 @@ function check_0001_os_support_rhel {
                 _rhel_type='RHEL4SAP'
             fi
 
-            _end_support_date="${_rhel_all[$i + 1]}"
-            _end_e4s_date="${_rhel_all[$i + 2]}"
-
-            local ft_today
+            local ft_today="${TEST_TODAY:-}"
             local ft_end_support
             local ft_end_e4s_date
 
-            ft_today=$(date +"%Y%m%d")                                  # = 20200331
+            #TEST_VARIABLE only required for UNIT TESTING
+            if [[ -z ${ft_today} ]]; then
+                printf -v ft_today '%(%Y%m%d)T' '-1'
+            fi
             ft_end_e4s_date=$(date -d "${_end_e4s_date}" +"%Y%m%d")     # = 20201131
             ft_end_support=$(date -d "${_end_support_date}" +"%Y%m%d")  # = 20191101
 
