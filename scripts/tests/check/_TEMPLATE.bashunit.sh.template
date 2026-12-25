@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
 # bashunit test template for check functions
+#
+# The directive above (it MUST stay the 2nd line) runs the tests of this
+# file one after another when bashunit uses --parallel. Tests share mock
+# files/variables, so concurrent tests would break each other.
+# Remove it only if every test uses its own isolated fixtures (e.g. mktemp -d).
 #
 # Usage: cp _TEMPLATE.bashunit.sh.template NNNN_check_name.bashunit.sh
 #        Then replace NNNN_check_name with your actual check name
