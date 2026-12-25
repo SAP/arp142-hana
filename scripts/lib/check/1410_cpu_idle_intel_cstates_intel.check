@@ -68,7 +68,7 @@ function check_1410_cpu_idle_intel_cstates_intel {
 
         # a) fixed driver max_cstate (not preferred)
         #TEST_VARIABLES only required for UNIT TESTING
-        local -i _driverMaxCstate="${TEST_driverMaxCstate:-$(</sys/module/intel_idle/parameters/max_cstate)}"
+        local -i _driverMaxCstate="${TEST_driverMaxCstate-$(</sys/module/intel_idle/parameters/max_cstate)}"
 
         # b) individual cstates for CPU0
         local _maxCstateName

@@ -47,7 +47,7 @@ function check_1400_cpu_idle_driver_intel {
     #CHECK
     if [[ ${_retval} -eq 99 ]]; then
 
-        local _current_driver="${TEST_current_driver:-$(</sys/devices/system/cpu/cpuidle/current_driver)}"
+        local _current_driver="${TEST_current_driver-$(</sys/devices/system/cpu/cpuidle/current_driver)}"
 
         case ${_current_driver} in
 

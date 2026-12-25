@@ -29,7 +29,7 @@ function check_1600_cpu_pstates_intel {
     #CHECK
     if [[ ${_retval} -eq 99 ]]; then
 
-        local scaling_driver="${TEST_scaling_driver:-$(</sys/devices/system/cpu/cpu0/cpufreq/scaling_driver)}"
+        local scaling_driver="${TEST_scaling_driver-$(</sys/devices/system/cpu/cpu0/cpufreq/scaling_driver)}"
 
         case ${scaling_driver:-} in
 
