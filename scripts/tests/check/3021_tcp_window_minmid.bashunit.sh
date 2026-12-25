@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
 # bashunit tests for check_3021_tcp_window_minmid
 #------------------------------------------------------------------
@@ -32,17 +33,23 @@ LIB_FUNC_COMPARE_VERSIONS() {
     if [[ "$higher" == "$v1" ]]; then return 1; else return 2; fi
 }
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
+
 # Create mock proc directory structure
 create_mock_files() {
-    mkdir -p "${PROGRAM_DIR}/mock_proc/sys/net/ipv4"
-    echo "${mock_tcp_rmem}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_rmem"
-    echo "${mock_tcp_wmem}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_wmem"
+    mkdir -p "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4"
+    echo "${mock_tcp_rmem}" > "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_rmem"
+    echo "${mock_tcp_wmem}" > "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_wmem"
 }
 
 setup_test() {
     create_mock_files
-    export path_to_tcp_rmem="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_rmem"
-    export path_to_tcp_wmem="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_wmem"
+    export path_to_tcp_rmem="${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_rmem"
+    export path_to_tcp_wmem="${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_wmem"
     export OS_LEVEL
 }
 
@@ -63,7 +70,7 @@ function set_up() {
 }
 
 function tear_down_after_script() {
-    rm -rf "${PROGRAM_DIR}/mock_proc"
+    rm -rf "${PROGRAM_DIR}/mock_proc_3021"
 }
 
 #------------------------------------------------------------------
@@ -82,10 +89,8 @@ function test_modern_kernel_correct_values() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for modern kernel with correct values, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -104,10 +109,8 @@ function test_older_kernel_correct_values() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for older kernel with correct values, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -126,10 +129,8 @@ function test_wrong_rmem_minmid() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 for wrong rmem MIN/MID, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -148,10 +149,8 @@ function test_wrong_wmem_minmid() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 for wrong wmem MIN/MID, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -170,10 +169,8 @@ function test_ibmpower_old_kernel_correct_values() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for IBM Power old kernel with 64K page values, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "IBM Power old kernel"
+    assert_exit_code 0 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -192,10 +189,8 @@ function test_ibmpower_modern_kernel_correct_values() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for IBM Power modern kernel with standard values, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "IBM Power modern kernel"
+    assert_exit_code 0 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -214,8 +209,6 @@ function test_both_minmid_wrong() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 for both MIN/MID wrong, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }

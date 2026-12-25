@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
-# bashunit migration: 7018_pacemaker_attributes_test.sh
 # Tests for pacemaker attributes check
 #------------------------------------------------------------------
 set -u
@@ -10,31 +10,22 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-#mock PREREQUISITE functions
-LIB_FUNC_IS_SLES() { return 0 ; }
-LIB_FUNC_IS_RHEL() { return 1 ; }
-
-systemctl() { return "${systemctl_rc}" ; }
-command() {
-    if [[ "$1" == "-v" && "$2" == "cibadmin" ]]; then
-        [[ "${command_rc}" -eq 0 ]] && echo "/bin/bash"
-        return "${command_rc}"
-    fi
-    builtin command "$@"
-}
-
-cibadmin() { printf '%s\n' "${cibadmin_output}" ; }
+[[ -n "${_7018_pacemaker_attributes_test_loaded:-}" ]] && return 0
+_7018_pacemaker_attributes_test_loaded=true
 
 path_to_pacemaker_config=''
 declare -i systemctl_rc=0
 declare -i command_rc=0
 declare cibadmin_output=''
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
+
 function set_up_before_script() {
     set +eE
-
-    [[ -n "${_7018_test_loaded:-}" ]] && return 0
-    _7018_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -51,12 +42,19 @@ function set_up() {
     cibadmin_output=''
     LIB_FUNC_IS_SLES() { return 0 ; }
     LIB_FUNC_IS_RHEL() { return 1 ; }
+    systemctl() { return "${systemctl_rc}" ; }
+    command() {
+        if [[ "$1" == "-v" && "$2" == "cibadmin" ]]; then
+            [[ "${command_rc}" -eq 0 ]] && echo "/bin/bash"
+            return "${command_rc}"
+        fi
+        builtin command "$@"
+    }
+    cibadmin() { printf '%s\n' "${cibadmin_output}" ; }
 }
 
 function tear_down() {
-    if [[ -f "${path_to_pacemaker_config}" ]]; then
-        rm -f "${path_to_pacemaker_config}"
-    fi
+    rm -f "${path_to_pacemaker_config}"
 }
 
 function test_pacemaker_not_installed() {
@@ -68,10 +66,8 @@ function test_pacemaker_not_installed() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_pacemaker_not_active() {
@@ -83,10 +79,8 @@ function test_pacemaker_not_active() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_cibadmin_not_installed() {
@@ -98,10 +92,8 @@ function test_cibadmin_not_installed() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_attributes_ok() {
@@ -114,10 +106,8 @@ function test_attributes_ok() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_attributes_wrong() {
@@ -130,10 +120,8 @@ function test_attributes_wrong() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_attributes_missing() {
@@ -145,8 +133,6 @@ function test_attributes_missing() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
