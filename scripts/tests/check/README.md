@@ -131,10 +131,34 @@ bash ./bashunit ./check/NNNN_check_name.bashunit.sh
 bash ./bashunit ./check/your_test.bashunit.sh ./check/another_test.bashunit.sh
 ```
 
+## Parallel Execution
+
+CI runs bashunit with `--parallel`. In parallel mode bashunit runs test **files** *and* the
+individual test **functions** inside a file concurrently. Tests that share mock files, directories
+or global mock variables (all tests using `${PROGRAM_DIR}/mock_*`) would delete or overwrite each
+other's fixtures and fail randomly.
+
+Therefore every test file with shared fixtures must have this directive as the **second line**
+(directly after the shebang):
+
+```bash
+#!/usr/bin/env bash
+# bashunit: no-parallel-tests
+```
+
+The file still runs in parallel with other files, only its own tests run one after another.
+
+Rules:
+- The directive is included in `_TEMPLATE.bashunit.sh.template`; remove it only if every test
+  uses its own isolated fixtures (e.g. `mktemp -d`).
+- Mock paths must be unique per test file (e.g. `mock_proc_3011`, not a shared `mock_proc`),
+  because different files still run concurrently.
+
 ## Test Structure
 
 ```bash
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 set -u
 
 # 1. PROGRAM_DIR setup

@@ -58,9 +58,9 @@ jobs:
       - name: Run unit tests (bashunit)
         run: |
           set +e
-          bash ./bashunit test --fail-on-risky ./*.bashunit.sh
+          bash ./bashunit test --parallel --fail-on-risky ./*.bashunit.sh
           global_rc=$?
-          bash ./bashunit test --fail-on-risky ./check/*.bashunit.sh
+          bash ./bashunit test --parallel --fail-on-risky ./check/*.bashunit.sh
           checks_rc=$?
           if [[ ${global_rc} -ne 0 || ${checks_rc} -ne 0 ]]; then
             exit 1

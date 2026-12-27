@@ -162,6 +162,8 @@ function set_up() {
 }
 ```
 
+**IMPORTANT — Parallel execution**: CI runs bashunit with `--parallel`, which runs test files *and* the test functions inside a file concurrently. Test files with shared mock files/variables must have `# bashunit: no-parallel-tests` as the **second line** (right after the shebang), so their tests run sequentially (files still run in parallel with each other). Use mock paths unique per test file (e.g. `mock_proc_3011`), since different files run concurrently.
+
 **IMPORTANT — Risky test prevention**: bashunit 0.34.1+ flags tests as "risky" when no assertion is registered. Since `bashunit::fail` only counts when it fires (on failure), every test function must end with `assert_true true` to register a passing assertion on the happy path.
 
 **Why test-specific guards matter**: bashunit runs all test files in the same session. Using `HANA_HELPER_PROGVERSION` as a guard causes subsequent test files to skip loading their check functions, breaking those tests.
