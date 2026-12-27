@@ -65,14 +65,14 @@ function check_5560_xfs_mount_stripe_size_azure {
 
             if [[ "${_min_io}" -eq 0 || "${_opt_io}" -eq 0 ]]; then
                 logCheckSkipped "Mount ${_mount} is not striped (optimal_io_size=0) - check NOT applicable"
-                ((counter_skipped++))
+                counter_skipped+=1
                 continue
             fi
 
             _stripe_count=$(( _opt_io / _min_io ))
             if [[ ${_stripe_count} -le 1 ]]; then
                 logCheckSkipped "Mount ${_mount} is not striped (stripes=${_stripe_count}) - check NOT applicable"
-                ((counter_skipped++))
+                counter_skipped+=1
                 continue
             fi
 
@@ -80,10 +80,10 @@ function check_5560_xfs_mount_stripe_size_azure {
 
             if [[ "${_stripe_kib}" -eq "${_expected}" ]]; then
                 logCheckOk "Mount ${_mount} stripe size set as recommended (is: ${_stripe_kib} KiB) (SAP Note ${sapnote:-})"
-                ((counter_ok++))
+                counter_ok+=1
             else
                 logCheckError "Mount ${_mount} stripe size NOT set as recommended (is: ${_stripe_kib} KiB, should be: ${_expected} KiB) (SAP Note ${sapnote:-})"
-                ((counter_error++))
+                counter_error+=1
             fi
 
         done <<< "${_hana_mountinfo}"
