@@ -157,6 +157,7 @@ jobs:
       - name: Create draft prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MILESTONE_URL: https://github.com/SAP/arp142-hana/milestone/xx?closed=1
         run: |
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
@@ -164,6 +165,7 @@ jobs:
             --draft \
             --prerelease \
             --title "$RELEASE_TAG" \
+            --notes "Milestone: ${MILESTONE_URL}" \
             --generate-notes
           gh release upload --repo "$GITHUB_REPOSITORY" \
             --clobber "$RELEASE_TAG" release-assets/*
