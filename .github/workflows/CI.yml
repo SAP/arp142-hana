@@ -2,60 +2,57 @@ name: CI
 
 # Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    # branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Minimal required permissions (hardened: default GITHUB_TOKEN is read-only)
 permissions:
-  contents: read  # for actions/checkout
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   # This workflow contains a single job called "lint"
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v7
 
-      # Runs a single command using the runners shell
-      - name: Show environment
+      - name: Install check tools
         run: |
-          pwd
-          env
-
-      - name : Install Checktools
-        run: |
-          sudo -H pip install bashate
+          sudo -H pip install --upgrade bashate
           wget -qO- "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJv
           sudo -H cp "shellcheck-${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
           wget -qO shfmt "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64"
-          chmod 744 shfmt
+          chmod 755 shfmt
         env:
-          SHELLCHECK_VERSION: stable #stable,latest,v0.4.7
+          SHELLCHECK_VERSION: stable
           SHFMT_VERSION: v3.15.0
 
-      # Runs a set of commands using the runners shell
-      - name: Syntax checking BIN
+      - name: ShellCheck scripts/bin
         run: |
           shellcheck ./saphana-* ./lib*
         working-directory: ./scripts/bin
 
-      # Runs a set of commands using the runners shell
-      - name: Syntax checking CHECKS
+      - name: ShellCheck checks
         run: |
           shopt -s globstar; shellcheck scripts/**/*.check
 
-      # Run bashunit tests
-      - name: Run unit tests (bashunit)
+      - name: Run bashunit tests
         run: |
           set +e
           bash ./bashunit test --parallel --fail-on-risky ./*.bashunit.sh
@@ -67,15 +64,13 @@ jobs:
           fi
         working-directory: ./scripts/tests
 
-      # Runs a set of commands using the runners shell - requires pip install bashate
-      - name: Code format checking - bashate
+      - name: Check formatting with bashate
         run: |
           bashate -i E006,E043 scripts/bin/saphana*
           bashate -i E006 scripts/bin/lib*
           shopt -s globstar; bashate -i E006,E010 scripts/**/*.check
 
-      # Runs a set of commands using the runners shell - requires shfmt
-      - name: Code format checking - shfmt
+      - name: Check formatting with shfmt (non-blocking)
         run: |
           ./shfmt --indent 4 -ci -sr -kp --diff scripts/bin || true
           shopt -s globstar; ./shfmt --indent 4 -ci -sr -kp --diff scripts/**/*.check || true
