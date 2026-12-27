@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 5560_xfs_mount_stripe_size_azure_test.sh
-# Tests for HANA XFS mount stripe size check (Azure)
-#------------------------------------------------------------------
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -22,8 +18,7 @@ assert_check_processed() {
 _microsoft_rc=1
 hana_mountinfo=()
 
-# override grep to simulate /proc/self/mountinfo
-grep() {
+_mock_mountinfo_grep() {
     case "$*" in
         *'/proc/self/mountinfo'* )
             printf -- '%s\n' "${hana_mountinfo[@]}" | command grep "$1" "$2" ;;
@@ -178,6 +173,21 @@ function test_lv_not_striped() {
     assert_exit_code 3 '' "${rc}"
 }
 
+function test_lv_with_one_stripe_is_not_applicable() {
+    # arrange
+    _microsoft_rc=0
+    hana_mountinfo+=('2 1 8:1 / /hana/data rw - xfs /dev/mapper/vg_hana_data-lv_hana_data rw')
+    _mock_io "8:1" 262144 262144  # 256 KiB x 1 stripe
+
+    # act
+    check_5560_xfs_mount_stripe_size_azure
+    local rc=$?
+
+    # assert
+    assert_check_processed "${rc}" "single-stripe volume"
+    assert_exit_code 3 '' "${rc}"
+}
+
 function test_data_striped_log_not_striped() {
     # arrange - /hana/data is striped correctly; /hana/log is linear (not striped)
     # expected: per-volume <OK> for data, <SKIP> for log â†’ summary "At least one correct" â†’ RC=0
@@ -234,6 +244,7 @@ function set_up() {
     _microsoft_rc=1
     hana_mountinfo=()
     TEST_SYSFS_DEV_BLOCK_ROOT=$(mktemp -d)
+    bashunit::mock grep _mock_mountinfo_grep
 }
 
 function _mock_io() {
