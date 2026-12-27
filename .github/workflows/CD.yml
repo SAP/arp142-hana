@@ -1,120 +1,171 @@
 name: CD
 
-# Controls when the workflow will run
 on:
   push:
     tags:
-      - "v[0-9]+-*"
+      - "v[0-9]*-*"
 
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing release tag to publish; leave empty to build only."
+        required: false
+        type: string
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  # This workflow contains a single job called "deploy"
-  deploy:
+  build:
+    name: Build release assets
+    runs-on: ubuntu-latest
     permissions:
-      # write permission is required to create a github release
-      contents: write
-      # write permission is required for autolabeler
-      # otherwise, read permission is required at least
-      pull-requests: write
-
-    runs-on: [ubuntu-24.04]
+      contents: read
     env:
-      _VERSION: 9999
-      _RELEASE: 0.1.beta0
+      RPM_TOPDIR: ${{ github.workspace }}/rpmbuild
+    outputs:
+      release_tag: ${{ steps.metadata.outputs.release_tag }}
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v7
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
-      - name: Show environment
+      - name: Set package version
+        id: metadata
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
-          pwd
-          env
+          release_tag="${RELEASE_TAG_INPUT:-}"
+          if [[ -z "$release_tag" && "$GITHUB_REF_TYPE" == "tag" ]]; then
+            release_tag="$GITHUB_REF_NAME"
+          fi
 
-      - name: set Version from tag
-        if: github.ref_type == 'tag'
-        run: |
-            tagname=${GITHUB_REF_NAME#v}
-            version=${tagname%%-*}
-            release=${tagname##*-}
-            echo "_VERSION=${version}" >> "$GITHUB_ENV"
-            echo "_RELEASE=${release}" >> "$GITHUB_ENV"
+          if [[ -n "$release_tag" ]]; then
+            if [[ ! "$release_tag" =~ ^v[0-9]+-[[:alnum:]][[:alnum:]_.]*$ ]]; then
+              echo "Invalid release tag: $release_tag" >&2
+              exit 1
+            fi
+            tag_name="${release_tag#v}"
+            _VERSION="${tag_name%%-*}"
+            _RELEASE="${tag_name#*-}"
+          else
+            _VERSION=9999
+            _RELEASE=0.1.beta0
+          fi
 
-      - name: set VERSION_RELEASE_COMMIT
-        run: |
-          release_commit=${_RELEASE}.g${GITHUB_SHA::7}
-          version_release_commit=${_VERSION}-${release_commit}
-          echo "RELEASE_COMMIT=${release_commit}" >> "$GITHUB_ENV"
-          echo "VERSION_RELEASE_COMMIT=${version_release_commit}" >> "$GITHUB_ENV"
+          commit_sha="$(git rev-parse --short=7 HEAD)"
+          RELEASE_COMMIT="${_RELEASE}.g${commit_sha}"
+          VERSION_RELEASE_COMMIT="${_VERSION}-${RELEASE_COMMIT}"
 
-      - name: copy files for opt build
+          echo "_VERSION=${_VERSION}" >> "$GITHUB_ENV"
+          echo "_RELEASE=${_RELEASE}" >> "$GITHUB_ENV"
+          echo "RELEASE_COMMIT=${RELEASE_COMMIT}" >> "$GITHUB_ENV"
+          echo "VERSION_RELEASE_COMMIT=${VERSION_RELEASE_COMMIT}" >> "$GITHUB_ENV"
+          echo "release_tag=${release_tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Stage package payload
         run: |
+          rm -rf build/opt/sap/saphana-checks
           mkdir -p build/opt/sap/saphana-checks
-          rm -rf build/opt/sap/saphana-checks/*
           rm -rf ./scripts/lib/check_staging_area
-          cp -rp ./scripts/{bin,lib} ./build/opt/sap/saphana-checks
+          cp -rp ./scripts/{bin,lib} ./build/opt/sap/saphana-checks/
 
-      - name: modifiy VERSION & DATE
+      - name: Set package version in payload
         run: |
-          echo "[INFO] VERSION_RELEASE_COMMIT> $VERSION_RELEASE_COMMIT"
-          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-check.sh ${VERSION_RELEASE_COMMIT}
-          diff ./build/opt/sap/saphana-checks/bin/saphana-check.sh ./scripts/bin/saphana-check.sh || true
-          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-helper-funcs ${VERSION_RELEASE_COMMIT}
-          diff ./build/opt/sap/saphana-checks/bin/saphana-helper-funcs ./scripts/bin/saphana-helper-funcs || true
-          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-logger ${VERSION_RELEASE_COMMIT}
-          diff ./build/opt/sap/saphana-checks/bin/saphana-logger ./scripts/bin/saphana-logger || true
+          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-check.sh "$VERSION_RELEASE_COMMIT"
+          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-helper-funcs "$VERSION_RELEASE_COMMIT"
+          perl ./buildscripts/replace-version.pl ./build/opt/sap/saphana-checks/bin/saphana-logger "$VERSION_RELEASE_COMMIT"
 
-      - name: list opt build files
+      - name: Set package permissions
         run: |
-          ls -Rl build/
-          ls -dl build/opt/sap/saphana-checks/{bin,lib}
-
-      - name: set Ownership and Permissions
-        run: |
-          sudo chmod -R 444 build/opt/sap/saphana-checks
+          sudo find build/opt/sap/saphana-checks -type d -exec chmod 755 {} +
+          sudo find build/opt/sap/saphana-checks -type f -exec chmod 444 {} +
           sudo chmod 755 build/opt/sap/saphana-checks/bin/saphana-check.sh
           sudo chown -R root:root build/opt/sap/saphana-checks
 
-      - name: create rpm
+      - name: Create RPM source archive
+        run: |
+          mkdir -p "${RPM_TOPDIR}/SOURCES"
+          source_archive="${RPM_TOPDIR}/SOURCES/saphana-checks-${_VERSION}.tar.gz"
+          tar -czf "$source_archive" \
+            --transform="s,^,saphana-checks-${_VERSION}/," \
+            -C build opt
+          tar -tzf "$source_archive" > "$RUNNER_TEMP/source-archive.list"
+          grep -Fqx "saphana-checks-${_VERSION}/opt/sap/saphana-checks/bin/saphana-check.sh" \
+            "$RUNNER_TEMP/source-archive.list"
+
+      - name: Build RPM
         run: |
           echo "[INFO] _VERSION> $_VERSION"
           echo "[INFO] RELEASE_COMMIT> $RELEASE_COMMIT"
           echo "[INFO] VERSION_RELEASE_COMMIT> $VERSION_RELEASE_COMMIT"
-          mkdir -p rpmbuild/BUILD/saphana-checks
-          rm -rf rpmbuild/BUILD/saphana-checks/*
-          sudo cp -rp build/* rpmbuild/BUILD/saphana-checks/
-          sudo rpmbuild -v -bb --define "_topdir $(pwd)/rpmbuild" --define "_version ${_VERSION}" --define "_release ${RELEASE_COMMIT}" ./buildscripts/saphana-checks-rpm.spec
-          cp rpmbuild/RPMS/noarch/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm build/
-          rpm -Kv build/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm > build/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm.digest
+          sudo rpmbuild -v -bb \
+            --define "_topdir ${RPM_TOPDIR}" \
+            --define "_version ${_VERSION}" \
+            --define "_release ${RELEASE_COMMIT}" \
+            ./buildscripts/saphana-checks-rpm.spec
+          rpm_file="${RPM_TOPDIR}/RPMS/noarch/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm"
+          test -f "$rpm_file"
+          cp "$rpm_file" build/
+          rpm -Kv "build/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm" \
+            > "build/saphana-checks-${VERSION_RELEASE_COMMIT}.noarch.rpm.digest"
 
-      - name: create xz tarball
+      - name: Create xz tarball
         run: |
-          echo "[INFO] VERSION_RELEASE_COMMIT> $VERSION_RELEASE_COMMIT"
-          sudo tar -cJf build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz --directory=./build/opt/sap saphana-checks
-          sha256sum build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz > build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz.sha256
-          ls -l build/
-          tar -tvf build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz
+          tar -cJf "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz" \
+            --directory=./build/opt/sap saphana-checks
+          sha256sum "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz" \
+            > "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tar.xz.sha256"
 
-      - name: create gzip tarball
+      - name: Create gzip tarball
         run: |
-          echo "[INFO] VERSION_RELEASE_COMMIT> $VERSION_RELEASE_COMMIT"
-          sudo tar -czf build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz --directory=./build/opt/sap saphana-checks
-          sha256sum build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz > build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz.sha256
-          ls -l build/
-          tar -tvf build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz
+          tar -czf "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz" \
+            --directory=./build/opt/sap saphana-checks
+          sha256sum "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz" \
+            > "build/saphana-checks-${VERSION_RELEASE_COMMIT}.tgz.sha256"
 
-      - name: Create Release
-        run: |
-          RELEASE_TITLE="${{ github.ref_name }}"
-          RELEASE_NOTES='https://github.com/SAP/arp142-hana/milestone/xx?closed=1'
-          gh release create ${{ github.ref_name }} --draft --prerelease --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES"
-          gh release upload --clobber ${{ github.ref_name }} build/saphana-checks-*.rpm*
-          gh release upload --clobber ${{ github.ref_name }} build/saphana-checks-*.tar.xz*
-          gh release upload --clobber ${{ github.ref_name }} build/saphana-checks-*.tgz*
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: saphana-checks-release-assets
+          path: build/saphana-checks-*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    if: needs.build.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v8
+        with:
+          name: saphana-checks-release-assets
+          path: release-assets
+
+      - name: Create draft prerelease
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MILESTONE_URL: https://github.com/SAP/arp142-hana/milestone/xx?closed=1
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --draft \
+            --prerelease \
+            --title "$RELEASE_TAG" \
+            --notes "Milestone: ${MILESTONE_URL}" \
+            --generate-notes
+          gh release upload --repo "$GITHUB_REPOSITORY" \
+            --clobber "$RELEASE_TAG" release-assets/*

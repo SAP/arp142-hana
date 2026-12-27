@@ -13,6 +13,7 @@ License: Apache-2.0
 Autoreq: 0
 BuildArch: noarch
 URL: https://github.com/SAP/arp142-hana
+Source0: %{name}-%{version}.tar.gz
 Requires: bash
 
 
@@ -20,6 +21,7 @@ Requires: bash
 Check Linux OS configuration recommendations for SAP HANA hosts - running on SLES,RHEL for Intel x64 and IBM Power
 
 %prep
+%setup -q -n %{name}-%{version}
 echo %{buildroot}
 echo %{_version}
 echo %{_release}
@@ -32,8 +34,7 @@ exit 0
 
 %install
 mkdir -p %{buildroot}/opt/sap/saphana-checks
-#copy from BUILD directory, e.g. /usr/src/packages/BUILD
-cp -rp saphana-checks/* %{buildroot}/
+cp -rp opt/sap/saphana-checks %{buildroot}/opt/sap/
 
 
 %files
