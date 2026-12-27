@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,15 +7,15 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
+[[ -n "${_2310_vm_min_free_kbytes_test_loaded:-}" ]] && return 0
+_2310_vm_min_free_kbytes_test_loaded=true
+
 # Mock variables
 OS_VERSION=''
 LIB_PLATF_RAM_MiB_AVAILABLE=0
 path_to_min_free_kbytes=''
 
 # Mock functions
-LIB_FUNC_IS_RHEL() { return 1 ; }
-LIB_FUNC_IS_SLES() { return 0 ; }
-
 grep() {
 
     case "$*" in
@@ -29,6 +25,11 @@ grep() {
 
 }
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function test_mfkb_not_configurable() {
 
@@ -37,12 +38,11 @@ function test_mfkb_not_configurable() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for min_free_kbytes not configurable"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_mfkb_less_minimum() {
@@ -54,12 +54,11 @@ function test_mfkb_less_minimum() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for min_free_kbytes less than minimum"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_mfkb_more_maximum() {
@@ -71,12 +70,11 @@ function test_mfkb_more_maximum() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for min_free_kbytes more than maximum"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_mfkb_minimum_mem128G_ok() {
@@ -88,12 +86,29 @@ function test_mfkb_minimum_mem128G_ok() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for min_free_kbytes minimum mem 128G"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
+}
+
+function test_mfkb_rhel_minimum_mem128G_ok() {
+
+    #arrange
+    bashunit::mock LIB_FUNC_IS_RHEL true
+    bashunit::mock LIB_FUNC_IS_SLES false
+    path_to_min_free_kbytes="${PROGRAM_DIR}/mock_min_free_kbytes"
+    echo 128 > "${path_to_min_free_kbytes}"
+    LIB_PLATF_RAM_MiB_AVAILABLE=131072
+
+    #act
+    check_2310_vm_min_free_kbytes
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" "RHEL"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mfkb_oldlimit_mem259G_ok() {
@@ -106,12 +121,11 @@ function test_mfkb_oldlimit_mem259G_ok() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for old limit mem 259G"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mfkb_oldlimit_mem259G_toolow() {
@@ -124,12 +138,11 @@ function test_mfkb_oldlimit_mem259G_toolow() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for old limit mem 259G too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_mfkb_oldlimit_mem4139G_ok() {
@@ -142,12 +155,11 @@ function test_mfkb_oldlimit_mem4139G_ok() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for old limit mem 4139G"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mfkb_newlimit_mem259G_ok() {
@@ -160,12 +172,11 @@ function test_mfkb_newlimit_mem259G_ok() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for new limit mem 259G"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mfkb_newlimit_mem259G_toolow() {
@@ -178,12 +189,11 @@ function test_mfkb_newlimit_mem259G_toolow() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for new limit mem 259G too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_mfkb_newlimit_mem4139G_ok() {
@@ -196,12 +206,11 @@ function test_mfkb_newlimit_mem4139G_ok() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for new limit mem 4139G"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mfkb_newlimit_mem4139G_toolow() {
@@ -214,12 +223,11 @@ function test_mfkb_newlimit_mem4139G_toolow() {
 
     #act
     check_2310_vm_min_free_kbytes
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for new limit mem 4139G too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 
@@ -227,10 +235,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_2310_test_loaded:-}" ]] && return 0
-    _2310_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -244,8 +248,9 @@ function set_up() {
 
     OS_VERSION=''
     LIB_PLATF_RAM_MiB_AVAILABLE=0
+    LIB_FUNC_IS_RHEL() { return 1; }
+    LIB_FUNC_IS_SLES() { return 0; }
     echo 0 > "${PROGRAM_DIR}/mock_min_free_kbytes"
-
 }
 
 function tear_down() {

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
 # bashunit tests for check_3020_tcp_window_scaling
 #------------------------------------------------------------------
@@ -20,24 +21,30 @@ mock_tcp_wmem="4096    16384   16777216"
 mock_rmem_max=16777216
 mock_wmem_max=16777216
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
+
 # Create mock proc directory structure
 create_mock_files() {
-    mkdir -p "${PROGRAM_DIR}/mock_proc/sys/net/ipv4"
-    mkdir -p "${PROGRAM_DIR}/mock_proc/sys/net/core"
-    echo "${mock_tcp_window_scaling}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_window_scaling"
-    echo "${mock_tcp_rmem}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_rmem"
-    echo "${mock_tcp_wmem}" > "${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_wmem"
-    echo "${mock_rmem_max}" > "${PROGRAM_DIR}/mock_proc/sys/net/core/rmem_max"
-    echo "${mock_wmem_max}" > "${PROGRAM_DIR}/mock_proc/sys/net/core/wmem_max"
+    mkdir -p "${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4"
+    mkdir -p "${PROGRAM_DIR}/mock_proc_3020/sys/net/core"
+    echo "${mock_tcp_window_scaling}" > "${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_window_scaling"
+    echo "${mock_tcp_rmem}" > "${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_rmem"
+    echo "${mock_tcp_wmem}" > "${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_wmem"
+    echo "${mock_rmem_max}" > "${PROGRAM_DIR}/mock_proc_3020/sys/net/core/rmem_max"
+    echo "${mock_wmem_max}" > "${PROGRAM_DIR}/mock_proc_3020/sys/net/core/wmem_max"
 }
 
 setup_test() {
     create_mock_files
-    export path_to_tcp_window_scaling="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_window_scaling"
-    export path_to_tcp_rmem="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_rmem"
-    export path_to_tcp_wmem="${PROGRAM_DIR}/mock_proc/sys/net/ipv4/tcp_wmem"
-    export path_to_rmem_max="${PROGRAM_DIR}/mock_proc/sys/net/core/rmem_max"
-    export path_to_wmem_max="${PROGRAM_DIR}/mock_proc/sys/net/core/wmem_max"
+    export path_to_tcp_window_scaling="${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_window_scaling"
+    export path_to_tcp_rmem="${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_rmem"
+    export path_to_tcp_wmem="${PROGRAM_DIR}/mock_proc_3020/sys/net/ipv4/tcp_wmem"
+    export path_to_rmem_max="${PROGRAM_DIR}/mock_proc_3020/sys/net/core/rmem_max"
+    export path_to_wmem_max="${PROGRAM_DIR}/mock_proc_3020/sys/net/core/wmem_max"
 }
 
 function set_up_before_script() {
@@ -58,7 +65,7 @@ function set_up() {
 }
 
 function tear_down_after_script() {
-    rm -rf "${PROGRAM_DIR}/mock_proc"
+    rm -rf "${PROGRAM_DIR}/mock_proc_3020"
 }
 
 #------------------------------------------------------------------
@@ -78,10 +85,8 @@ function test_all_values_correct() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for all correct values, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -101,10 +106,8 @@ function test_window_scaling_disabled() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 for window_scaling disabled, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -124,10 +127,8 @@ function test_tcp_rmem_max_too_low() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 for tcp_rmem max too low, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -147,10 +148,8 @@ function test_tcp_wmem_max_too_low() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 for tcp_wmem max too low, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -170,10 +169,8 @@ function test_core_rmem_max_too_low() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 for core rmem_max too low, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -193,10 +190,8 @@ function test_core_wmem_max_too_low() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 for core wmem_max too low, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -216,8 +211,6 @@ function test_values_higher_than_recommended() {
     local rc=$?
 
     #assert
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 for values higher than recommended, got RC=${rc}"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }

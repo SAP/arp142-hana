@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
     PROGRAM_DIR="${BASH_SOURCE[0]%/*}"
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
+
+[[ -n "${_3120_ip_port_hostagent_test_loaded:-}" ]] && return 0
+_3120_ip_port_hostagent_test_loaded=true
 
 # Mock variables
 is_root_user=0
@@ -26,6 +25,12 @@ LIB_FUNC_TRIM() {
 }
 LIB_FUNC_STRINGCONTAIN() { [[ "$1" == *"$2"* ]] ; }
 
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
+
 
 function test_not_root_user() {
 
@@ -34,12 +39,11 @@ function test_not_root_user() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for not root user"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 2 '' "${rc}"
 }
 
 function test_host_profile_not_found() {
@@ -49,12 +53,11 @@ function test_host_profile_not_found() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for host profile not found"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_reserved_port_disabled() {
@@ -64,12 +67,11 @@ function test_reserved_port_disabled() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for reserved port disabled"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_valid_configuration() {
@@ -83,12 +85,11 @@ function test_valid_configuration() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for valid configuration"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_invalid_product_list() {
@@ -102,12 +103,11 @@ function test_invalid_product_list() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for invalid product list"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_missing_product_list() {
@@ -120,12 +120,11 @@ function test_missing_product_list() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for missing product list"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_missing_instance_list() {
@@ -138,12 +137,11 @@ function test_missing_instance_list() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for missing instance list"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_empty_product_list() {
@@ -157,12 +155,11 @@ function test_empty_product_list() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for empty product list"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_all_valid_products() {
@@ -176,12 +173,11 @@ function test_all_valid_products() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for all valid products"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_mixed_valid_invalid_products() {
@@ -195,12 +191,11 @@ function test_mixed_valid_invalid_products() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for mixed valid/invalid products"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function test_whitespace_in_product_list() {
@@ -214,12 +209,11 @@ function test_whitespace_in_product_list() {
 
     #act
     check_3120_ip_port_hostagent
+    local rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for whitespace in product list"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 
@@ -227,10 +221,6 @@ function set_up_before_script() {
 
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
-
-    # Skip if already loaded (bashunit runs all tests in same session)
-    [[ -n "${_3120_test_loaded:-}" ]] && return 0
-    _3120_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"

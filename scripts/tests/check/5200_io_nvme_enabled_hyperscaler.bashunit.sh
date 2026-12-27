@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
-# bashunit migration: 5200_io_nvme_module_hyperscaler_test.sh
 # Tests for NVMe module loaded check on hyperscalers
 #------------------------------------------------------------------
 set -u
@@ -10,15 +10,19 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
+[[ -n "${_5200_io_nvme_enabled_hyperscaler_test_loaded:-}" ]] && return 0
+_5200_io_nvme_enabled_hyperscaler_test_loaded=true
+
 # Variables to control cloud platform simulation
 is_amazon_cloud=1
 is_microsoft_cloud=1
 is_google_cloud=1
 
-#mock PREREQUISITE functions
-LIB_FUNC_IS_CLOUD_AMAZON() { return ${is_amazon_cloud} ; }
-LIB_FUNC_IS_CLOUD_MICROSOFT() { return ${is_microsoft_cloud} ; }
-LIB_FUNC_IS_CLOUD_GOOGLE() { return ${is_google_cloud} ; }
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}
 
 function test_not_on_hyperscaler() {
     #arrange
@@ -31,10 +35,8 @@ function test_not_on_hyperscaler() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkip RC=3 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 3 '' "${rc}"
 }
 
 function test_on_hyperscaler_module_loaded() {
@@ -48,10 +50,8 @@ function test_on_hyperscaler_module_loaded() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 0 '' "${rc}"
 }
 
 function test_on_hyperscaler_module_not_loaded() {
@@ -64,17 +64,12 @@ function test_on_hyperscaler_module_not_loaded() {
     local rc=$?
 
     #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}"
+    assert_exit_code 1 '' "${rc}"
 }
 
 function set_up_before_script() {
     set +eE
-
-    [[ -n "${_5200_test_loaded:-}" ]] && return 0
-    _5200_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
@@ -89,6 +84,9 @@ function set_up() {
     is_amazon_cloud=1
     is_microsoft_cloud=1
     is_google_cloud=1
+    LIB_FUNC_IS_CLOUD_AMAZON() { return ${is_amazon_cloud} ; }
+    LIB_FUNC_IS_CLOUD_MICROSOFT() { return ${is_microsoft_cloud} ; }
+    LIB_FUNC_IS_CLOUD_GOOGLE() { return ${is_google_cloud} ; }
 
     # Clean up any existing mock directories
     rm -rf "${PROGRAM_DIR}/mock_nvme_module_5200"
