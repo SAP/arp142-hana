@@ -159,9 +159,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --draft \
             --prerelease \
             --title "$RELEASE_TAG" \
             --generate-notes
-          gh release upload --clobber "$RELEASE_TAG" release-assets/*
+          gh release upload --repo "$GITHUB_REPOSITORY" \
+            --clobber "$RELEASE_TAG" release-assets/*
