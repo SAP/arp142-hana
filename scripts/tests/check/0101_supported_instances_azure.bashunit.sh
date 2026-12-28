@@ -31,7 +31,7 @@ assert_check_processed() {
 function test_VM_not_supported() {
 
     #arrange
-    LIB_PLATF_NAME='Standard_E64s_v3'
+    LIB_PLATF_NAME='Standard_D2s_v3'
     TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
 
     #act
@@ -39,8 +39,8 @@ function test_VM_not_supported() {
     check_0101_supported_instances_azure || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'unsupported Broadwell VM'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported Broadwell VM' "${rc}"
+    assert_check_processed "${rc}" 'unsupported VM'
+    assert_exit_code 2 'Expected RC=2 (error) for unsupported VM' "${rc}"
 }
 
 function test_VM_supported() {
@@ -73,7 +73,52 @@ function test_VM_supported_uppercase() {
     assert_exit_code 0 'Expected RC=0 (ok) for supported VM (uppercase)' "${rc}"
 }
 
+function test_VM_supported_new_certified_v5() {
+
+    #arrange
+    LIB_PLATF_NAME='Standard_D64ds_v5'
+    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
+
+    #act
+    local rc=0
+    check_0101_supported_instances_azure || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'new certified v5 VM'
+    assert_exit_code 0 'Expected RC=0 (ok) for new certified v5 VM' "${rc}"
+}
+
+function test_VM_supported_new_certified_v4() {
+
+    #arrange
+    LIB_PLATF_NAME='Standard_M256ls_v4'
+    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
+
+    #act
+    local rc=0
+    check_0101_supported_instances_azure || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'new certified v4 VM'
+    assert_exit_code 0 'Expected RC=0 (ok) for new certified v4 VM' "${rc}"
+}
+
 function test_BareMetal_not_supported() {
+
+    #arrange
+    LIB_PLATF_NAME='Standard_S1000'
+    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=1
+
+    #act
+    local rc=0
+    check_0101_supported_instances_azure || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'unsupported bare metal'
+    assert_exit_code 2 'Expected RC=2 (error) for unsupported bare metal' "${rc}"
+}
+
+function test_BareMetal_previous_generation() {
 
     #arrange
     LIB_PLATF_NAME='Standard_S384'
@@ -84,8 +129,23 @@ function test_BareMetal_not_supported() {
     check_0101_supported_instances_azure || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'unsupported Broadwell bare metal'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported Broadwell bare metal' "${rc}"
+    assert_check_processed "${rc}" 'previous generation bare metal'
+    assert_exit_code 1 'Expected RC=1 (warning) for previous generation bare metal' "${rc}"
+}
+
+function test_VM_previous_generation() {
+
+    #arrange
+    LIB_PLATF_NAME='Standard_GS5'
+    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
+
+    #act
+    local rc=0
+    check_0101_supported_instances_azure || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'previous generation VM'
+    assert_exit_code 1 'Expected RC=1 (warning) for previous generation VM' "${rc}"
 }
 
 function test_BareMetal_supported() {

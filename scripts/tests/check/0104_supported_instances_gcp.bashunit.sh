@@ -72,6 +72,21 @@ function test_VM_supported() {
     assert_exit_code 0 '' "${rc}"
 }
 
+function test_VM_previous_generation() {
+
+    #arrange
+    LIB_PLATF_NAME='n2-highmem-64'
+    TEST_KVM_RESULT=0
+
+    #act
+    check_0104_supported_instances_gcp
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'previous generation VM'
+    assert_exit_code 1 '' "${rc}"
+}
+
 function test_BareMetal_not_supported() {
 
     #arrange

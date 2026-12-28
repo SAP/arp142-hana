@@ -46,7 +46,7 @@ function test_VM_not_supported() {
 function test_VM_previous_generation() {
 
     #arrange
-    LIB_PLATF_NAME='r3.8xlarge'
+    LIB_PLATF_NAME='x1.32xlarge'
     TEST_LIB_FUNC_IS_VIRT_KVM=0
 
     #act
@@ -78,7 +78,7 @@ function test_VM_previous_generation_r4() {
 function test_VM_supported() {
 
     #arrange
-    LIB_PLATF_NAME='x1.32xlarge'
+    LIB_PLATF_NAME='x2idn.32xlarge'
     TEST_LIB_FUNC_IS_VIRT_KVM=0
 
     #act
