@@ -14,7 +14,7 @@ function check_0106_supported_instances_ibmcloud {
     # array             'Instance Type'
     local -ar _ibm_vpc_vm=(
                         'bx3d-176x880'
-                        'mx2-8x64'      'mx2-16x128'        'mx2-32x256'        'mx2-48x384'
+                        'mx2-16x128'        'mx2-32x256'        'mx2-48x384'
                         'mx3d-176x1760'
                         'ux2d-8x224'    'ux2d-16x448'       'ux2d-36x1008'      'ux2d-48x1344'
                         'ux2d-72x2016'  'ux2d-100x2800'     'ux2d-200x5600'
@@ -26,17 +26,18 @@ function check_0106_supported_instances_ibmcloud {
     # array             'Instance Type'
     local -ar _ibm_power=(
                         #IBM Power9 System E980
+                        'bh1-16x1600'
                         'bh1-20x2000'   'bh1-22x2200'   'bh1-25x2500'   'bh1-30x3000'   'bh1-35x3500'
-                        'bh1-40x4000'   'bh1-50x5000'   'bh1-70x7000'
+                        'bh1-40x4000'   'bh1-50x5000'   'bh1-60x6000'   'bh1-70x7000'
                         'bh1-80x8000'   'bh1-100x10000' 'bh1-120x12000' 'bh1-140x14000'
                         'ch1-60x3000'   'ch1-70x3500'   'ch1-80x4000'   'ch1-100x5000'  'ch1-120x6000' 'ch1-140x7000'
                         'mh1-8x1440'    'mh1-10x1800'   'mh1-12x2160'   'mh1-16x2880'
                         'mh1-20x3600'   'mh1-22x3960'   'mh1-25x4500'   'mh1-30x5400'   'mh1-35x6300'
                         'mh1-40x7200'   'mh1-50x9000'   'mh1-60x10800'  'mh1-70x12600'
                         'mh1-80x14400'  'mh1-90x16200'  'mh1-100x18000' 'mh1-125x22500'
-                        'umh1-6x1440'   'umh1-8x1920'   'umh1-10x2400'  'umh1-12x2880'  'umh1-16x3840'
-                        'umh1-20x4800'  'umh1-22x5280'  'umh1-25x6000'  'umh1-30x7200'  'umh1-35x8400'
-                        'umh1-40x9600'  'umh1-50x12000' 'umh1-60x14400'
+                        'umh-4x960'     'umh-6x1440'    'umh-8x1920'    'umh-10x2400'   'umh-12x2880'   'umh-16x3840'
+                        'umh-20x4800'   'umh-22x5280'   'umh-25x6000'   'umh-30x7200'   'umh-35x8400'
+                        'umh-40x9600'   'umh-50x12000'  'umh-60x14400'
                         'ush1-4x128'    'ush1-4x256'    'ush1-4x384'    'ush1-4x512'    'ush1-4x768'
 
                         #IBM Power10 System S1022 in SMT4 mode

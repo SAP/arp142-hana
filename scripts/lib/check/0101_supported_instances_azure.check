@@ -21,9 +21,14 @@ function check_0101_supported_instances_azure {
                         'M1792ixds_32_v3'
 
                         'D64s_v6'   'D64ds_v6'  'D96s_v6'   'D96ds_v6'  'D128s_v6' 'D128ds_v6'
+                        'D64ds_v5'  'D64s_v5'   'D96ds_v5'  'D96s_v5'
+
+
+                        'E32_v5'    'E32d_v5'   'E48_v5'    'E48d_v5'
+                        'E64_v5'    'E64d_v5'   'E96_v5'    'E96d_v5'
 
                         'E20ds_v4'  'E32ds_v4'  'E48ds_v4'  'E64ds_v4'
-                        'E8ds_v5'   'E16ds_v5'
+
                         'E20ds_v5'  'E32ds_v5'  'E48ds_v5'  'E64ds_v5'  'E96ds_v5'
                         'E20s_v5'   'E32s_v5'   'E48s_v5'   'E64s_v5'   'E96s_v5'
 
@@ -53,6 +58,10 @@ function check_0101_supported_instances_azure {
                         'M416ms_v2' 'M416s_v2'  'M416s_8_v2'
 
                         'M832ixs'   'M832ixs_v2'
+
+                        'M16lds_v4'  'M16ls_v4' 'M32lds_v4' 'M32ls_v4' 'M48lds_v4'  'M48ls_v4'
+                        'M64lds_v4'  'M64ls_v4' 'M96lds_v4' 'M96ls_v4' 'M128lds_v4' 'M128ls_v4'
+                        'M192lds_v4' 'M192ls_v4' 'M256lds_v4' 'M256ls_v4'
                         )
 
     # array             'Instance Type'
@@ -63,6 +72,18 @@ function check_0101_supported_instances_azure {
                         'S896'     'S896m'    'S896om'
                         )
 
+    # Previous generation (HANA-IAAS 1.0/1.1 certification) - array 'Instance Type'
+    local -ar _azure_vm_previous=(
+                        'GS5'      'E64s_v3'
+                        )
+
+    local -ar _azure_bm_previous=(
+                        'S72'      'S72m'     'S96'
+                        'S144'     'S144m'    'S192'    'S192m'
+                        'S384'     'S384m'    'S384xm'
+                        'S576m'    'S768m'    'S960m'
+                        )
+
     local -r sapnote='#1928533,2316233'
     # MODIFICATION SECTION<<
 
@@ -71,6 +92,7 @@ function check_0101_supported_instances_azure {
     # https://www.sap.com/dmc/exp/2014-09-02-hana-hardware/enEN/#/solutions?filters=iaas;ve:24
 
     local -a _azure_cert_instances
+    local -a _azure_prev_instances
 
     # PRECONDITIONS
     if ! LIB_FUNC_IS_CLOUD_MICROSOFT; then
@@ -80,9 +102,11 @@ function check_0101_supported_instances_azure {
 
     elif LIB_FUNC_IS_VIRT_MICROSOFT; then
         _azure_cert_instances+=("${_azure_vm[@]}")
+        _azure_prev_instances+=("${_azure_vm_previous[@]}")
 
     else
         _azure_cert_instances+=("${_azure_bm[@]}")
+        _azure_prev_instances+=("${_azure_bm_previous[@]}")
     fi
 
     # CHECK
@@ -102,10 +126,31 @@ function check_0101_supported_instances_azure {
 
         done
 
-        if [[ ${_retval} -ne 0 ]] ; then
+        # Check previous generation if not found in current
+        if [[ ${_retval} -eq 99 ]]; then
+
+            for instance in "${_azure_prev_instances[@]}"; do
+
+                logTrace "<${FUNCNAME[0]}> # ${instance}>"
+
+                [[ "${LIB_PLATF_NAME}" != "Standard_${instance}" ]] && continue
+
+                _retval=1
+                break
+
+            done
+
+        fi
+
+        if [[ ${_retval} -eq 99 ]] ; then
 
             logCheckError "MS Azure instance type is NOT supported by SAP HANA (SAP Note ${sapnote:-}) (is: ${LIB_PLATF_NAME})"
             _retval=2
+
+        elif [[ ${_retval} -eq 1 ]] ; then
+
+            logCheckWarning "MS Azure instance type is a previous generation certified for SAP HANA - consider migrating (SAP Note ${sapnote:-}) (is: ${LIB_PLATF_NAME})"
+            _retval=1
 
         else
 
