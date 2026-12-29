@@ -11,44 +11,44 @@ function check_0102_supported_instances_amazon {
 
     # MODIFICATION SECTION>>
     # Current generation - array 'Instance Type'
-    local -ar _amazon_vm_current=(\
-                        'r5.8xlarge'    'r5.12xlarge'   'r5.16xlarge'   'r5.24xlarge'   \
-                        'r5b.8xlarge'   'r5b.12xlarge'  'r5b.16xlarge'  'r5b.24xlarge'  \
-                        'r6i.8xlarge'   \
-                        'r6i.12xlarge'  'r6i.16xlarge'  'r6i.24xlarge'  'r6i.32xlarge'  \
-                        'r7i.8xlarge'   \
-                        'r7i.12xlarge'  'r7i.16xlarge'  'r7i.24xlarge'  'r7i.48xlarge'  \
-                        'r8i.12xlarge'  'r8i.16xlarge'  'r8i.24xlarge'  'r8i.32xlarge'  \
-                        'r8i.48xlarge'  'r8i.96xlarge'  \
-                        'u-3tb1.56xlarge'   'u-9tb1.112xlarge'  'u-12tb1.112xlarge'     \
-                        'u-6tb1.56xlarge'   'u-6tb1.112xlarge'  \
-                        'u-18tb1.112xlarge' 'u-24tb1.112xlarge' \
-                        'u7i-6tb.112xlarge' 'u7i-8tb.112xlarge'     \
-                        'u7i-12tb.224xlarge'   \
-                        'u7in-16tb.224xlarge'   'u7in-24tb.224xlarge'   \
-                        'u7inh-32tb.480xlarge'  \
-                        'x1.16xlarge'   'x1.32xlarge'   \
-                        'x1e.32xlarge'  \
-                        'x2idn.16xlarge'  'x2idn.24xlarge' 'x2idn.32xlarge' \
-                        'x2iedn.24xlarge' 'x2iedn.32xlarge' \
-                        'x8i.12xlarge'  'x8i.16xlarge'  'x8i.24xlarge'  'x8i.32xlarge'  \
-                        'x8i.48xlarge'  'x8i.64xlarge'  'x8i.96xlarge'  \
+    local -ar _amazon_vm_current=(
+                        'r5.8xlarge'    'r5.12xlarge'   'r5.16xlarge'   'r5.24xlarge'
+                        'r5b.8xlarge'   'r5b.12xlarge'  'r5b.16xlarge'  'r5b.24xlarge'
+                        'r6i.8xlarge'
+                        'r6i.12xlarge'  'r6i.16xlarge'  'r6i.24xlarge'  'r6i.32xlarge'
+                        'r7i.8xlarge'
+                        'r7i.12xlarge'  'r7i.16xlarge'  'r7i.24xlarge'  'r7i.48xlarge'
+                        'r8i.12xlarge'  'r8i.16xlarge'  'r8i.24xlarge'  'r8i.32xlarge'
+                        'r8i.48xlarge'  'r8i.96xlarge'
+                        'u-9tb1.112xlarge'  'u-12tb1.112xlarge'
+                        'u-6tb1.56xlarge'   'u-6tb1.112xlarge'
+                        'u-18tb1.112xlarge' 'u-24tb1.112xlarge'
+                        'u7i-6tb.112xlarge' 'u7i-8tb.112xlarge'
+                        'u7i-12tb.224xlarge'
+                        'u7in-16tb.224xlarge'   'u7in-24tb.224xlarge'
+                        'u7inh-32tb.480xlarge'
+                        'x2idn.16xlarge'  'x2idn.24xlarge' 'x2idn.32xlarge'
+                        'x2iedn.24xlarge' 'x2iedn.32xlarge'
+                        'x8i.12xlarge'  'x8i.16xlarge'  'x8i.24xlarge'  'x8i.32xlarge'
+                        'x8i.48xlarge'  'x8i.64xlarge'  'x8i.96xlarge'
                         )
 
-    # Previous generation - array 'Instance Type'
-    local -ar _amazon_vm_previous=(\
-                        'r3.2xlarge'    'r3.4xlarge'    'r3.8xlarge'    \
-                        'r4.8xlarge'    'r4.16xlarge'   \
+    # Previous generation (HANA-IAAS 1.0/1.1 certification) - array 'Instance Type'
+    local -ar _amazon_vm_previous=(
+                        'r4.8xlarge'    'r4.16xlarge'
+                        'u-3tb1.56xlarge'
+                        'x1.16xlarge'   'x1.32xlarge'
+                        'x1e.32xlarge'
                         )
 
     # Current generation - array 'Instance Type' (Bare Metal)
-    local -ar _amazon_bm_current=(\
-                        'r5.metal'      'r5b.metal'     \
-                        'u-6tb1.metal'  \
-                        'u-9tb1.metal'  \
-                        'u-12tb1.metal' \
-                        'u-18tb1.metal' \
-                        'u-24tb1.metal' \
+    local -ar _amazon_bm_current=(
+                        'r5.metal'      'r5b.metal'
+                        'u-6tb1.metal'
+                        'u-9tb1.metal'
+                        'u-12tb1.metal'
+                        'u-18tb1.metal'
+                        'u-24tb1.metal'
                         )
 
     # Previous generation - array 'Instance Type' (Bare Metal)
