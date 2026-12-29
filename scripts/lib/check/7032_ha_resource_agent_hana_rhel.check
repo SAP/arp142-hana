@@ -14,8 +14,8 @@ function check_7032_ha_resource_agent_hana_rhel {
                             '10.2'  '1.2.12-1'
                             '10.0'  '1.2.12-1'
                             '9.8'   '1.3.3-0'
-                            '9.6'   '1.2.12-1'
-                            '9.4'   '1.2.12-1'
+                            '9.6'   '1.3.3-0'
+                            '9.4'   '1.3.3-0'
                             )
     # MODIFICATION SECTION<<
 
@@ -42,15 +42,12 @@ function check_7032_ha_resource_agent_hana_rhel {
         local _rhel_release
         local _exp_version
         local _curr_version
-        local _exp_version_normalized
-        local _curr_version_normalized
 
         local _handled=false
 
         _curr_version=$(rpm -q --queryformat "%{VERSION}-%{RELEASE}" "${_rpm_package}")
         #normalize curr version - e.g. 4.1.10-33.5.2
-        LIB_FUNC_NORMALIZE_RPM "${_curr_version}"
-        _curr_version_normalized="${LIB_FUNC_NORMALIZE_RPM_RETURN}"
+        LIB_FUNC_NORMALIZE_RPMn _curr_version
 
         # i+=2 --> every 2nd item
         for ((i=0; i < ${#_rpm_versions[@]}; i+=2)); do
@@ -66,11 +63,10 @@ function check_7032_ha_resource_agent_hana_rhel {
             _exp_version="${_rpm_versions[$i+1]}"
 
             #normalize expected version
-            LIB_FUNC_NORMALIZE_RPM "${_exp_version}"
-            _exp_version_normalized="${LIB_FUNC_NORMALIZE_RPM_RETURN}"
+            LIB_FUNC_NORMALIZE_RPMn _exp_version
 
             # returns 0 if equal, 1 if first is higher, 2 if second is higher
-            LIB_FUNC_COMPARE_VERSIONS "${_curr_version_normalized}" "${_exp_version_normalized}"
+            LIB_FUNC_COMPARE_VERSIONS "${_curr_version}" "${_exp_version}"
             if [[ $? -eq 2 ]]; then
 
                 logCheckWarning "HA Resource Agent ${_rpm_package} should be updated (SAP Note ${sapnote:-}) (is: ${_curr_version}, should be: >=${_exp_version})"
