@@ -86,11 +86,11 @@ function LIB_FUNC_IBMCLOUD_POWER_INSTANCE_NAME {
 
         local -i ratio=$(( memory_available_gb/cores ))
 
-        if   ((230<=ratio && ratio<=250)); then     ratio=240; : "umh"
-        elif ((170<=ratio && ratio<=190)); then     ratio=180; : "mh"
-        elif (( 90<=ratio && ratio<=110)); then     ratio=100; : "bh"
-        elif (( 40<=ratio && ratio<=60 )); then     ratio=50;  : "ch"
-        else                                                   : "ush" # remaining
+        if   ((230<=ratio && ratio<=250)); then     ratio=240; : "umh-"
+        elif ((170<=ratio && ratio<=190)); then     ratio=180; : "mh1-"
+        elif (( 90<=ratio && ratio<=110)); then     ratio=100; : "bh1-"
+        elif (( 40<=ratio && ratio<=60 )); then     ratio=50;  : "ch1-"
+        else                                                   : "ush1-" # remaining
         fi
 
         prefix="$_"
@@ -101,8 +101,8 @@ function LIB_FUNC_IBMCLOUD_POWER_INSTANCE_NAME {
 
     logTrace "<${BASH_SOURCE[0]}:${FUNCNAME[*]}> # CPUt: ${LIB_PLATF_POWER_CPU_TOTAL:-}; Memory: ${memory_available_gb:-} GB; Ratio: ${ratio:-}"
 
-    #umh1-16x3840 - variable is available to caller
-    printf -v RETURN_IBMCLOUD_POWER_INSTANCE_NAME '%s1-%sx%s' "${prefix}" "${cores}" "${memory_calc_gb}"
+    #umh-16x3840 - variable is available to caller
+    printf -v RETURN_IBMCLOUD_POWER_INSTANCE_NAME '%sx%s' "${prefix}${cores}" "${memory_calc_gb}"
 
 }
 
