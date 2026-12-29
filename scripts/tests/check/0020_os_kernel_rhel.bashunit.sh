@@ -140,6 +140,35 @@ function test_rhel102_supported_kernel_tolow() {
     assert_exit_code 2 'Expected RC=2 (error) for RHEL 10.2 kernel too low' "${rc}"
 }
 
+function test_rhel98_minimum_kernel() {
+    #arrange
+    OS_VERSION='9.8'
+    COMPARE_VERSIONS_RC=0
+
+    #act
+    check_0020_os_kernel_rhel
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'RHEL 9.8 minimum kernel'
+    assert_exit_code 0 'Expected RC=0 for RHEL 9.8 minimum kernel' "${rc}"
+    assert_equals '5.14.0-687.64.1' "${COMPARE_VERSIONS_ARGUMENTS[1]}"
+}
+
+function test_rhel98_kernel_below_minimum() {
+    #arrange
+    OS_VERSION='9.8'
+    COMPARE_VERSIONS_RC=2
+
+    #act
+    check_0020_os_kernel_rhel
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'RHEL 9.8 kernel below minimum'
+    assert_exit_code 2 'Expected RC=2 for RHEL 9.8 kernel below minimum' "${rc}"
+}
+
 
 function set_up_before_script() {
 

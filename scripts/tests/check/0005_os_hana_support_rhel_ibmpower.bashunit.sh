@@ -136,6 +136,22 @@ function test_power10_rhel_supported() {
     assert_exit_code 0 'Expected RC=0 (ok) for POWER10 supported RHEL' "${rc}"
 }
 
+function test_power10_rhel98_supported() {
+
+    #arrange
+    LIB_PLATF_ARCHITECTURE='ppc64le'
+    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
+    OS_VERSION='9.8'
+
+    #act
+    check_0005_os_hana_support_rhel_ibmpower
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'POWER10 RHEL 9.8 supported'
+    assert_exit_code 0 'Expected RC=0 (ok) for POWER10 RHEL 9.8' "${rc}"
+}
+
 function test_power11_rhel10_supported() {
 
     #arrange

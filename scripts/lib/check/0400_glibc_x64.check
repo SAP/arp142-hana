@@ -60,7 +60,7 @@ function check_0400_glibc_x64 {
 
             8.8 | 8.10 )    _goodversion="${rhel88[0]}" ; sapnote="${rhel88[1]}" ;;
 
-            9.[2-6] )   _goodversion="${rhel92[0]}" ; sapnote="${rhel92[1]}" ;;
+            9.[2-8] )   _goodversion="${rhel92[0]}" ; sapnote="${rhel92[1]}" ;;
 
             10.* )      _goodversion="${rhel100[0]}" ; sapnote="${rhel100[1]}" ;;
 
