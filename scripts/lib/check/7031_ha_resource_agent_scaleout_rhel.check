@@ -13,6 +13,7 @@ function check_7031_ha_resource_agent_scaleout_rhel {
     local -ar _rpm_versions=(
                             '10.2'  '0.185.3-0.el10'
                             '10.0'  '0.185.3-0.el10'
+                            '9.8'   '0.185.3-0.el9'
                             '9.6'   '0.185.3-0.el9'
                             '9.4'   '0.185.3-0.el9'
                             '9.2'   '0.185.3-0.el9'

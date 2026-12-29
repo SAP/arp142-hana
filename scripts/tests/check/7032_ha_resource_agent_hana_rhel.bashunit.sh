@@ -127,6 +127,21 @@ function test_rhel102_rpm_ok() {
     assert_exit_code 0 'Expected CheckOk RC=0 for RHEL 10.2' "${rc}"
 }
 
+function test_rhel98_rpm_ok() {
+    #arrange
+    rpm_rc=0
+    OS_VERSION='9.8'
+    compare_version_rc=1
+
+    #act
+    check_7032_ha_resource_agent_hana_rhel
+    local rc=$?
+
+    #assert
+    assert_check_processed "${rc}" 'RHEL 9.8'
+    assert_exit_code 0 'Expected CheckOk RC=0 for RHEL 9.8' "${rc}"
+}
+
 function set_up_before_script() {
     set +eE
 

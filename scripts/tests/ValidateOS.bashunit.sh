@@ -68,6 +68,11 @@ function test_validate_os_rhel_supported() {
     local rc=$?
     assert_exit_code 0 'RHEL 9.2 should be supported' "${rc}"
 
+    OS_VERSION='9.8'
+    LIB_FUNC_VALIDATE_OS
+    rc=$?
+    assert_exit_code 0 'RHEL 9.8 should be supported' "${rc}"
+
     OS_VERSION='8.8'
     LIB_FUNC_VALIDATE_OS
     rc=$?

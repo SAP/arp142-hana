@@ -21,6 +21,7 @@ function check_0001_os_support_rhel {
     local -ar _rhel_all=(
                         '10.2 | 30 Nov 2026 | 31 May 2032'
                         '10.0 | 30 Nov 2025 | 31 May 2029'
+                        '9.8  | 30 Nov 2026 | 31 May 2030'
                         '9.6  | 30 Nov 2025 | 31 May 2029'
                         '9.4  | 30 Nov 2024 | 30 Apr 2028'
                         '9.2  | 30 Nov 2023 | 31 May 2027'

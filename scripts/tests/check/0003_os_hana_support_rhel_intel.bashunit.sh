@@ -32,6 +32,18 @@ function test_rhel102_supported_on_generic_intel_platform() {
     assert_exit_code 0 'RHEL 10.2 should be supported on a generic Intel platform' "${rc}"
 }
 
+function test_rhel98_supported_on_generic_intel_platform() {
+    # shellcheck disable=SC2034
+    OS_VERSION='9.8'
+    # shellcheck disable=SC2034
+    LIB_PLATF_VENDOR='Generic platform'
+
+    local rc=0
+    check_0003_os_hana_support_rhel_intel || rc=$?
+    assert_check_processed "${rc}" 'RHEL 9.8 on Intel'
+    assert_exit_code 0 'RHEL 9.8 should be supported on a generic Intel platform' "${rc}"
+}
+
 function set_up_before_script() {
     set +eE
     [[ -n "${_0003_test_loaded:-}" ]] && return 0

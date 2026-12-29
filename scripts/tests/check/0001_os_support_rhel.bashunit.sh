@@ -54,17 +54,18 @@ function test_rhel_not_supported() {
     assert_exit_code 2 'RHEL 7.8 should not be supported' "${rc}"
 }
 
+
 function test_rhel_supported() {
     #arrange
-    OS_VERSION='9.2'
+    OS_VERSION='9.8'
 
     #act
     local rc=0
     check_0001_os_support_rhel || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'supported RHEL'
-    assert_exit_code 0 'RHEL 9.2 E4S should be supported on the fixed date' "${rc}"
+    assert_check_processed "${rc}" 'RHEL 9.8'
+    assert_exit_code 0 'RHEL 9.8 E4S should be supported' "${rc}"
 }
 
 function test_rhel_general_support_expired() {

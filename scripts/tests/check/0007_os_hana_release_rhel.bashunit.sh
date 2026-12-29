@@ -52,6 +52,32 @@ function test_rhel102_sps8_minimum_supported() {
     assert_exit_code 0 'RHEL 10.2 should support HANA 2.00.089.05' "${rc}"
 }
 
+function test_rhel98_sps7_minimum_supported() {
+    # shellcheck disable=SC2034
+    OS_VERSION='9.8'
+    # shellcheck disable=SC2034
+    HANA_SIDS=('HDB')
+    HANA_RELEASE='2.00.079.11'
+
+    local rc=0
+    check_0007_os_hana_release_rhel || rc=$?
+    assert_check_processed "${rc}" 'RHEL 9.8 HANA SPS 07 minimum'
+    assert_exit_code 0 'RHEL 9.8 should support HANA 2.00.079.11' "${rc}"
+}
+
+function test_rhel98_sps8_minimum_supported() {
+    # shellcheck disable=SC2034
+    OS_VERSION='9.8'
+    # shellcheck disable=SC2034
+    HANA_SIDS=('HDB')
+    HANA_RELEASE='2.00.089.05'
+
+    local rc=0
+    check_0007_os_hana_release_rhel || rc=$?
+    assert_check_processed "${rc}" 'RHEL 9.8 HANA SPS 08 minimum'
+    assert_exit_code 0 'RHEL 9.8 should support HANA 2.00.089.05' "${rc}"
+}
+
 function set_up_before_script() {
     set +eE
     [[ -n "${_0007_test_loaded:-}" ]] && return 0
