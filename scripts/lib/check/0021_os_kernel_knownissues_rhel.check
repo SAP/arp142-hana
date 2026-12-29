@@ -16,15 +16,19 @@ function check_0021_os_kernel_knownissues_rhel {
         ['KCS-7134046']='The Clocksource switches from TSC to HPET under heavy load.'
         ['GCP all instances']='https://docs.cloud.google.com/sap/docs/certifications-sap-hana#hana-cert-table-oss'
         ['KCS-7138047']='Possible THP stalls and high swapping on Multi-NUMA Systems'
+        ['RHEL-213612']='[core] backport 1dbf1d590d10 to RHEL9 streams causes noticeable performance slowdowns (JIRA:RHEL-213612)' #Network performance issue
     )
 
     # array 'release' 'lower boundary' 'upper boundary' 'Issue ID'
     local -a _rhel_all=(
                         '10.0'  '6.12.0-55.30.1'            '6.12.0-55.999'         'KCS-7138047'
+                        '9.6'   '5.14.0-570.el9'            '5.14.0-570.161.0'      'RHEL-213612'
                         '9.6'   '5.14.0-570.el9'            '5.14.0-570.127.0'      'KCS-7138047'
                         '9.6'   '5.14.0-570.el9'            '5.14.0-570.12.0'       'KCS-7134046'
+                        '9.4'   '5.14.0-427.el9'            '5.14.0-427.165.0'      'RHEL-213612'
                         '9.4'   '5.14.0-427.el9'            '5.14.0-427.999'        'KCS-7138047'
                         '9.4'   '5.14.0-427.el9'            '5.14.0-427.98.0'       'KCS-7134046'
+                        '9.2'   '5.14.0-284.el9'            '5.14.0-284.203.0'      'RHEL-213612'
                         '9.2'   '5.14.0-284.el9'            '5.14.0-284.999'        'KCS-7138047'
                         '9.2'   '5.14.0-284.el9'            '5.14.0-284.40.0'       'KCS-6740861'
     )
