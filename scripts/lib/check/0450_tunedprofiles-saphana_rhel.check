@@ -13,14 +13,14 @@ function check_0450_tunedprofiles-saphana_rhel {
     # https://access.redhat.com/kb/7150494
 
     # MODIFICATION SECTION>>
-    local -ar rhel79=( '2.11.0-13.el7_9.0'  '#2292690' )
-    local -ar rhel88=( '2.20.0-2.el8_8.2'   '#2772999' )
-    local -ar rhel8A=( '2.22.1-7.el8'       '#2772999' )
-    local -ar rhel92=( '2.99.99-99.el9'       '#3108316' )
-    local -ar rhel94=( '2.99.99-99.el9'       '#3108316' )
-    local -ar rhel96=( '2.99.99-99.el9'       '#3108316' )
-    local -ar rhel100=( '2.99.99-99.el10'     '#3562909' )
-    local -ar rhel102=( '2.27.0-2.el10_2'     '#3562909' )
+    local -ar rhel79=('2.11.0-13.el7_9.0'  '#2292690')
+    local -ar rhel88=('2.20.0-2.el8_8.2'   '#2772999')
+    local -ar rhel8A=('2.22.1-7.el8_10'    '#2772999')
+    local -ar rhel92=('2.99.99-99.el9'     '#3108316')
+    local -ar rhel94=('2.99.99-99.el9'     '#3108316')
+    local -ar rhel96=('2.25.1-2.el9_6.1'   '#3108316')
+    local -ar rhel100=('2.25.1-2.el10_0.1' '#3562909')
+    local -ar rhel102=('2.27.0-2.el10_2'   '#3562909')
     # MODIFICATION SECTION<<
 
     # 2292690 - SAP HANA DB: Recommended OS settings for RHEL 7
