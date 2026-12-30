@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -18,239 +14,55 @@ LIB_PLATF_NAME=''
 LIB_PLATF_CPU_MODELID=''
 LIB_PLATF_CPU_STEPID=''
 
-# Mock functions
-LIB_FUNC_IS_INTEL() { return 0 ; }
-LIB_FUNC_IS_BARE_METAL() { return 0 ; }
-LIB_FUNC_IS_CLOUD_AMAZON() { return 1 ; }
-LIB_FUNC_IS_CLOUD_MICROSOFT() { return 1 ; }
-LIB_FUNC_IS_CLOUD_GOOGLE() { return 1 ; }
-LIB_FUNC_IS_CLOUD_IBM() { return 1 ; }
-
-
 function test_precondition_hyperscaler_skip() {
 
     #arrange
-    LIB_FUNC_IS_CLOUD_AMAZON() { return 0 ; }
+    bashunit::mock LIB_FUNC_IS_CLOUD_AMAZON 0
 
     #act
-    check_1250_cpu_hyperthreading_intel
+    local rc=0
+    check_1250_cpu_hyperthreading_intel || rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for hyperscaler cloud"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'hyperscaler cloud'
+    assert_exit_code 3 'Expected RC=3 (skipped) for hyperscaler cloud' "${rc}"
 }
 
-function test_precondition_cpusockets_unknown() {
+# Columns: sockets, threads per core, platform name, model ID, stepping ID, expected RC, label
+function provider_intel_hyperthreading() {
+    bashunit::data_set ''   ''  ''               '' '' 1 'unknown sockets'
+    bashunit::data_set 4    ''  ''               '' '' 1 'unknown threads'
+    bashunit::data_set 8    1   ''               '' '' 1 '8 sockets HT off'
+    bashunit::data_set 8    2   ''               '' '' 0 '8 sockets HT on'
+    bashunit::data_set 16   2   ''               '' '' 2 '16 sockets HT on'
+    bashunit::data_set 16   1   ''               '' '' 0 '16 sockets HT off'
+    bashunit::data_set 12   1   'Superdome Flex'  85 4  1 'SDFlex SKL 12 sockets HT off'
+    bashunit::data_set 12   2   'Superdome Flex'  85 7  0 'SDFlex CLX 12 sockets HT on'
+    bashunit::data_set 20   1   'Superdome Flex'  85 4  0 'SDFlex SKL 20 sockets HT off'
+    bashunit::data_set 20   2   'Superdome Flex'  85 7  2 'SDFlex CLX 20 sockets HT on'
+    bashunit::data_set 12   2   'Superdome Flex'  85 3  2 'SDFlex non-SKL 12 sockets HT on'
+    bashunit::data_set 12   1   'Superdome Flex'  85 3  0 'SDFlex non-SKL 12 sockets HT off'
+}
+
+# @data_provider provider_intel_hyperthreading
+function test_intel_hyperthreading() {
 
     #arrange
-    LIB_PLATF_CPU_SOCKETS=
+    LIB_PLATF_CPU_SOCKETS=$1
+    LIB_PLATF_CPU_THREADSPERCORE=$2
+    LIB_PLATF_NAME=$3
+    LIB_PLATF_CPU_MODELID=$4
+    LIB_PLATF_CPU_STEPID=$5
+    local -r expected_rc=$6 label=$7
 
     #act
-    check_1250_cpu_hyperthreading_intel
+    local rc=0
+    check_1250_cpu_hyperthreading_intel || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for unknown sockets"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
-
-function test_precondition_cputhreads_unknown() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=4
-    LIB_PLATF_CPU_THREADSPERCORE=
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for unknown threads"
-    fi
-    assert_true true
-}
-
-function test_socket8_HToff_warning() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=8
-    LIB_PLATF_CPU_THREADSPERCORE=1
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for 8 sockets HT off"
-    fi
-    assert_true true
-}
-
-function test_socket8_HTon_ok() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=8
-    LIB_PLATF_CPU_THREADSPERCORE=2
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 8 sockets HT on"
-    fi
-    assert_true true
-}
-
-function test_socket16_HTon_error() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=16
-    LIB_PLATF_CPU_THREADSPERCORE=2
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for 16 sockets HT on"
-    fi
-    assert_true true
-}
-
-function test_socket16_HToff_ok() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=16
-    LIB_PLATF_CPU_THREADSPERCORE=1
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 16 sockets HT off"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_SKL_socket12_HToff_warning() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=12
-    LIB_PLATF_CPU_THREADSPERCORE=1
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=4
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for SDFlex SKL 12 sockets HT off"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_CLX_socket12_HTon_ok() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=12
-    LIB_PLATF_CPU_THREADSPERCORE=2
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=7
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SDFlex CLX 12 sockets HT on"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_SKL_socket20_HToff_ok() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=20
-    LIB_PLATF_CPU_THREADSPERCORE=1
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=4
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SDFlex SKL 20 sockets HT off"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_CLX_socket20_HTon_error() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=20
-    LIB_PLATF_CPU_THREADSPERCORE=2
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=7
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SDFlex CLX 20 sockets HT on"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_nonSKL_socket12_HTon_error() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=12
-    LIB_PLATF_CPU_THREADSPERCORE=2
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=3
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SDFlex non-SKL 12 sockets HT on"
-    fi
-    assert_true true
-}
-
-function test_SDFlex_nonSKL_socket12_HToff_ok() {
-
-    #arrange
-    LIB_PLATF_CPU_SOCKETS=12
-    LIB_PLATF_CPU_THREADSPERCORE=1
-    LIB_PLATF_NAME='Superdome Flex'
-    LIB_PLATF_CPU_MODELID=85
-    LIB_PLATF_CPU_STEPID=3
-
-    #act
-    check_1250_cpu_hyperthreading_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SDFlex non-SKL 12 sockets HT off"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
@@ -263,6 +75,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/1250_cpu_hyperthreading_intel.check
     source "${PROGRAM_DIR}/../../lib/check/1250_cpu_hyperthreading_intel.check"
@@ -278,12 +92,11 @@ function set_up() {
     LIB_PLATF_CPU_MODELID=
     LIB_PLATF_CPU_STEPID=
 
-    # Reset mock functions
-    LIB_FUNC_IS_INTEL() { return 0 ; }
-    LIB_FUNC_IS_BARE_METAL() { return 0 ; }
-    LIB_FUNC_IS_CLOUD_AMAZON() { return 1 ; }
-    LIB_FUNC_IS_CLOUD_MICROSOFT() { return 1 ; }
-    LIB_FUNC_IS_CLOUD_GOOGLE() { return 1 ; }
-    LIB_FUNC_IS_CLOUD_IBM() { return 1 ; }
+    bashunit::mock LIB_FUNC_IS_INTEL 0
+    bashunit::mock LIB_FUNC_IS_BARE_METAL 0
+    bashunit::mock LIB_FUNC_IS_CLOUD_AMAZON 1
+    bashunit::mock LIB_FUNC_IS_CLOUD_MICROSOFT 1
+    bashunit::mock LIB_FUNC_IS_CLOUD_GOOGLE 1
+    bashunit::mock LIB_FUNC_IS_CLOUD_IBM 1
 
 }

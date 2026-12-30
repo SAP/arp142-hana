@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 5530_nfs_mount_nconnect_test.sh
-# Tests for NFS mount nconnect parameter check
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -29,109 +26,44 @@ grep() {
     esac
 }
 
-function test_nfs_not_mounted() {
-    #arrange
-    nfs_mounts=()
-    nfs_mounts+=('/mnt/cpsapnfsstoracc01 cifs nofail,vers=3.0,credentials=/etc/smbcredentials/cpsapnfsstoracc01.cred,dir_mode=0777')
-
-    #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: expected RC, label, mount lines...
+function provider_5530_nfs_mounts() {
+    bashunit::data_set 3 'no NFS filesystem mounted' '/mnt/cpsapnfsstoracc01 cifs nofail,vers=3.0,credentials=/etc/smbcredentials/cpsapnfsstoracc01.cred,dir_mode=0777'
+    bashunit::data_set 0 'correct nconnect' '0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp' '0.0.0.0:/vol /hana/data2 nfs4 rw,noatime,vers=4.1,nconnect=8,hard,proto=tcp' '0.0.0.0:/vol /hana/log nfs4 rw,noatime,vers=4.1,nconnect=2,hard,proto=tcp' '0.0.0.0:/vol /hana/shared nfs rw,noatime,vers=3,nconnect=2,hard,proto=tcp' '0.0.0.0:/vol /usr/sap nfs rw,noatime,vers=3,nconnect=2,hard,proto=tcp'
+    bashunit::data_set 1 'hana log nconnect wrong' '0.0.0.0:/vol /hana/log nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp'
+    bashunit::data_set 1 'hana data nconnect wrong' '0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=2,hard,proto=tcp'
+    bashunit::data_set 1 'all nconnect wrong' '0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp' '0.0.0.0:/vol /hana/log nfs rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp' '0.0.0.0:/vol /hana/shared nfs rw,noatime,vers=3,nconnect=4,hard,proto=tcp'
 }
 
-function test_nfs_ok() {
+# @data_provider provider_5530_nfs_mounts
+function test_nfs_mounts() {
     #arrange
-    nfs_mounts=()
-    nfs_mounts+=('0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/data2 nfs4 rw,noatime,vers=4.1,nconnect=8,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/log nfs4 rw,noatime,vers=4.1,nconnect=2,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/shared nfs rw,noatime,vers=3,nconnect=2,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /usr/sap nfs rw,noatime,vers=3,nconnect=2,hard,proto=tcp')
+    local -r expected_rc=$1
+    local -r label=$2
+    shift 2
+    nfs_mounts=("$@")
 
     #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
+    local rc=0
+    check_5530_nfs_mount_nconnect || rc=$?
 
     #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_nfs_nconnect_hanalog_wrong() {
-    #arrange
-    nfs_mounts=()
-    nfs_mounts+=('0.0.0.0:/vol /hana/log nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp')
-
-    #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_nfs_nconnect_hanadata_wrong() {
-    #arrange
-    nfs_mounts=()
-    nfs_mounts+=('0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=2,hard,proto=tcp')
-
-    #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_nfs_wrong_all() {
-    #arrange
-    nfs_mounts=()
-    nfs_mounts+=('0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/log nfs rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/shared nfs rw,noatime,vers=3,nconnect=4,hard,proto=tcp')
-
-    #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function test_nfs_nconnect_not_supported() {
     #arrange
     OS_VERSION='12.4'
-
-    nfs_mounts=()
-    nfs_mounts+=('0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp')
-    nfs_mounts+=('0.0.0.0:/vol /hana/log nfs rw,noatime,vers=4.1,hard,proto=tcp')
+    nfs_mounts=('0.0.0.0:/vol /hana/data nfs4 rw,noatime,vers=4.1,nconnect=4,hard,proto=tcp' '0.0.0.0:/vol /hana/log nfs rw,noatime,vers=4.1,hard,proto=tcp')
 
     #act
-    check_5530_nfs_mount_nconnect
-    local rc=$?
+    local rc=0
+    check_5530_nfs_mount_nconnect || rc=$?
 
     #assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'nconnect not supported by OS version'
+    assert_exit_code 2 'Expected RC=2 for unsupported OS version' "${rc}"
 }
 
 function set_up_before_script() {
@@ -142,6 +74,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/5530_nfs_mount_nconnect.check
     source "${PROGRAM_DIR}/../../lib/check/5530_nfs_mount_nconnect.check"

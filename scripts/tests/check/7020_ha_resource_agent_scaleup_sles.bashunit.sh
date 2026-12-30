@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 7020_ha_resource_agent_scaleup_sles_test.sh
-# Tests for HA resource agent check on SLES (scale-up)
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,64 +7,38 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-#mock PREREQUISITE functions
-LIB_FUNC_IS_SLES() { return 0 ; }
-LIB_FUNC_NORMALIZE_RPMn() { : ; }
-
-LIB_FUNC_COMPARE_VERSIONS() { return "$compare_version_rc" ; }
-rpm() { return "${rpm_rc}" ; }
-
 OS_VERSION=''
 declare -i compare_version_rc=0
 declare -i rpm_rc=0
 
-function test_rpm_not_installed() {
-    #arrange
-    rpm_rc=1
+LIB_FUNC_IS_SLES() { return 0; }
+LIB_FUNC_NORMALIZE_RPMn() { :; }
+LIB_FUNC_COMPARE_VERSIONS() { return "${compare_version_rc}"; }
+rpm() { return "${rpm_rc}"; }
 
-    #act
-    check_7020_ha_resource_agents_sles
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: rpm rc, compare versions rc, expected RC, label
+function provider_7020_rpm_version() {
+    bashunit::data_set 1 0 3 'rpm not installed'
+    bashunit::data_set 0 1 0 'rpm version ok'
+    bashunit::data_set 0 2 1 'rpm version too old'
 }
 
-function test_rpm_ok() {
+# @data_provider provider_7020_rpm_version
+function test_7020_rpm_version() {
     #arrange
-    rpm_rc=0
+    rpm_rc=$1
+    compare_version_rc=$2
     OS_VERSION='12.5'
-    compare_version_rc=1
+    local -r expected_rc=$3
+    local -r label=$4
 
     #act
-    check_7020_ha_resource_agents_sles
-    local rc=$?
+    local rc=0
+    check_7020_ha_resource_agents_sles || rc=$?
 
     #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_rpm_old() {
-    #arrange
-    rpm_rc=0
-    OS_VERSION='15.5'
-    compare_version_rc=2
-
-    #act
-    check_7020_ha_resource_agents_sles
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -78,7 +49,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/7020_ha_resource_agents_sles.check
     source "${PROGRAM_DIR}/../../lib/check/7020_ha_resource_agents_sles.check"
 }

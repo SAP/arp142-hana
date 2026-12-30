@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -9,28 +10,18 @@ fi
 OS_VERSION=''
 OS_LEVEL=''
 LIB_FUNC_NORMALIZE_KERNEL_RETURN=''
-COMPARE_VERSIONS_RC=0
-COMPARE_VERSIONS_ARGUMENTS=()
 
 LIB_FUNC_IS_RHEL() { return 0; }
 LIB_FUNC_NORMALIZE_KERNEL() {
     LIB_FUNC_NORMALIZE_KERNEL_RETURN="${1%%.el*}"
 }
-LIB_FUNC_COMPARE_VERSIONS() {
-    COMPARE_VERSIONS_ARGUMENTS=("$1" "$2")
-    return "${COMPARE_VERSIONS_RC}"
-}
-
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
+LIB_FUNC_COMPARE_VERSIONS() { return 0; }
 
 function test_rhel98_kernel_matches_release() {
     #arrange
     OS_VERSION='9.8'
     OS_LEVEL='5.14.0-687.64.1.el9_8.x86_64'
+    bashunit::spy LIB_FUNC_COMPARE_VERSIONS
 
     #act
     local rc=0
@@ -39,7 +30,7 @@ function test_rhel98_kernel_matches_release() {
     #assert
     assert_check_processed "${rc}" 'RHEL 9.8 kernel release'
     assert_exit_code 0 'RHEL 9.8 kernel should match its release' "${rc}"
-    assert_equals '5.14.0-687' "${COMPARE_VERSIONS_ARGUMENTS[1]}"
+    assert_have_been_called_with LIB_FUNC_COMPARE_VERSIONS '5.14.0-687 5.14.0-687'
 }
 
 function set_up_before_script() {
@@ -50,6 +41,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0060_os_release_kernel_rhel.check
     source "${PROGRAM_DIR}/../../lib/check/0060_os_release_kernel_rhel.check"
 }
@@ -58,6 +52,4 @@ function set_up() {
     OS_VERSION=''
     OS_LEVEL=''
     LIB_FUNC_NORMALIZE_KERNEL_RETURN=''
-    COMPARE_VERSIONS_RC=0
-    COMPARE_VERSIONS_ARGUMENTS=()
 }

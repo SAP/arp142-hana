@@ -46,12 +46,9 @@ returning the default RC=99 instead of properly executing the check.
 
 **Every test MUST verify the check was actually processed:**
 ```bash
-# Helper function (included in template)
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
+# Helper from scripts/tests/saphana-test-helpers, sourced in set_up_before_script:
+#   source "${PROGRAM_DIR}/../saphana-test-helpers"
+# assert_check_processed <rc> [context] fails when rc is 99
 
 # Usage in tests
 function test_rhel_check_executes() {
@@ -117,6 +114,45 @@ else
     _value="${TEST_MY_VALUE}"
 fi
 ```
+
+### 6. Use `bashunit::mock` / `bashunit::spy` for Per-Test Doubles
+Functions that only need a fixed return value for the whole file can stay script-level stubs. For values that differ per test, create the double **inside the test** (or in `set_up`); it is removed automatically after the test, so no manual reset is needed:
+```bash
+bashunit::mock LIB_FUNC_IS_CLOUD_IBM 0                  # exit code only
+bashunit::mock GET_HANA_ARRAY_KV <<< '2.00.079.11'      # stdout (use <<<, NOT "mock fn echo text": that appends the call arguments)
+bashunit::spy LIB_FUNC_COMPARE_VERSIONS                 # record calls (returns 0 unless a sequence is declared)
+bashunit::mock_sequence LIB_FUNC_COMPARE_VERSIONS 1 2   # successive exit codes, last one repeats
+assert_have_been_called_with LIB_FUNC_COMPARE_VERSIONS '5.14.0-687 5.14.0-687'
+assert_have_been_called_with_any logCheckError 'Kernel tainting module (is: hv_netvsc:X)'
+assert_have_been_called_times 4 logCheckError
+```
+Use a spy on `logCheckError`/`logCheckWarning`/`logCheckOk` to assert the logged message, not only the RC. Keep file based fixtures (e.g. 0090) as real files.
+
+### 7. Use Data Providers for Table-Like Tests
+When tests differ only by input and expected RC, use one test plus a provider (see `0004_os_hana_support_sles_ibmpower.bashunit.sh`):
+```bash
+# Columns: architecture, power base, SLES version, expected RC, label
+function provider_ibmpower_sles() {
+    bashunit::data_set 'ppc64le' 'POWER9' '15.6' 0 'POWER9 supported SLES'
+    bashunit::data_set 'ppc64le' 'POWER9' '12.2' 2 'POWER9 unsupported SLES'
+}
+
+# @data_provider provider_ibmpower_sles
+function test_ibmpower_sles_support() {
+    LIB_PLATF_ARCHITECTURE=$1
+    ...
+    local -r expected_rc=$4 label=$5
+
+    local rc=0
+    check_0004_os_hana_support_sles_ibmpower || rc=$?
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
+}
+```
+- The provider belongs to the test file that uses it; the `@data_provider` line must be within two lines of the function.
+- Tests that need different mocks (e.g. IBM Cloud) get their own provider and test.
+- A misspelled provider name makes the test run **zero** times and stays green: compare the `Tests:` count before and after converting.
+- Keep `# bashunit: no-parallel-tests`: all rows share the file's globals.
 
 ## Running Tests
 

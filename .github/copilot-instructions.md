@@ -162,21 +162,22 @@ function set_up() {
 }
 ```
 
-**IMPORTANT — Parallel execution**: CI runs bashunit with `--parallel`, which runs test files *and* the test functions inside a file concurrently. Test files with shared mock files/variables must have `# bashunit: no-parallel-tests` as the **second line** (right after the shebang), so their tests run sequentially (files still run in parallel with each other). Use mock paths unique per test file (e.g. `mock_proc_3011`), since different files run concurrently.
+**IMPORTANT — Parallel execution**: CI runs bashunit with `--parallel`, which runs test files *and* the test functions inside a file concurrently. Every check test file must have `# bashunit: no-parallel-tests` as the **second line** (right after the shebang) - they all use script-level mock variables/functions and often mock files. Tests within a file then run sequentially, while the files still run in parallel with each other. Omit it only if every test uses fully isolated fixtures. Use mock paths unique per test file (e.g. `mock_proc_3011`), since different files run concurrently.
 
-**IMPORTANT — Risky test prevention**: bashunit 0.34.1+ flags tests as "risky" when no assertion is registered. Since `bashunit::fail` only counts when it fires (on failure), every test function must end with `assert_true true` to register a passing assertion on the happy path.
+**IMPORTANT — Risky test prevention**: bashunit flags tests as "risky" when no assertion is registered (CI uses `--fail-on-risky`). Every test must register a native assertion: `assert_check_processed` plus `assert_exit_code` (or `assert_contains`, spy assertions, etc.). Do not rely on `bashunit::fail` alone, it only counts when it fires.
+
+**Test doubles & data providers**: Create per-test doubles inside the test with `bashunit::mock FN <exitcode>` / `bashunit::mock FN <<< 'stdout'` (never `mock FN echo text`, it appends the call args), `bashunit::spy FN` + `assert_have_been_called_with[_any]` / `assert_have_been_called_times`, and `bashunit::mock_sequence FN 1 0` for successive exit codes; they are cleaned up automatically after each test. Spy on `logCheckError`/`logCheckWarning` to assert messages. For tests that differ only by input/expected RC use `# @data_provider provider_x` with `bashunit::data_set ... 'label'` (see `0004_os_hana_support_sles_ibmpower.bashunit.sh`); a misspelled provider silently runs zero tests, so compare the `Tests:` count after converting. Details: `scripts/tests/check/README.md`.
 
 **Why test-specific guards matter**: bashunit runs all test files in the same session. Using `HANA_HELPER_PROGVERSION` as a guard causes subsequent test files to skip loading their check functions, breaking those tests.
 
-**assert_check_processed helper** (defined in `_TEMPLATE.bashunit.sh.template`): Use this in tests to catch RC=99 (unprocessed) bugs early:
+**assert_check_processed helper** (defined once in `scripts/tests/saphana-test-helpers`; source it in `set_up_before_script` next to the logger stubs, do NOT redefine it per test file): Use it in tests to catch RC=99 (unprocessed) bugs early:
 ```bash
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    if [[ ${rc} -eq 99 ]]; then
-        bashunit::fail "RC=99 (unprocessed) - check logic did not reach a conclusion${context:+ in }${context}"
-    fi
-}
+#shellcheck source=../saphana-test-helpers
+source "${PROGRAM_DIR}/../saphana-test-helpers"
+
+local rc=0
+check_NNNN_description || rc=$?
+assert_check_processed "${rc}" '<context>'
 ```
 
 See `scripts/tests/check/README.md` and `scripts/tests/check/_TEMPLATE.bashunit.sh.template` for detailed guidance.
@@ -189,7 +190,7 @@ See `scripts/tests/check/README.md` and `scripts/tests/check/_TEMPLATE.bashunit.
 ### CI/CD Pipeline (GitHub Actions)
 - **CI** (`CI.yml`): Runs on all pushes and PRs to `main`. Steps:
   - ShellCheck on `scripts/bin/saphana-*`, `scripts/bin/lib*`, and all `*.check` files
-  - bashunit tests (failures are annotated automatically in GitHub Actions; `--parallel` is not enabled in CI yet)
+  - bashunit tests run with `--parallel --fail-on-risky` (failures are annotated automatically in GitHub Actions)
   - bashate code format checking
   - shfmt format checking (non-blocking, uses `|| true`)
 - **CD** (`CD.yml`): Triggered on version tags. Creates RPM, tar.xz, and tar.gz release artifacts with checksums.

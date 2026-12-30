@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -14,13 +10,6 @@ fi
 # Mock variables
 TEST_CURRENT_CLOCKSOURCE=''
 TEST_AVAILABLE_CLOCKSOURCE=''
-
-# Mock functions
-LIB_FUNC_IS_INTEL() { return 0 ; }
-LIB_FUNC_IS_VIRT_MICROSOFT() { return 1 ; }
-LIB_FUNC_IS_CLOUD_GOOGLE() { return 0 ; }
-LIB_FUNC_IS_CLOUD_AMAZON() { return 1 ; }
-LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
 
 grep() {
     #we fake <(grep -e '^flags' -m1 /proc/cpuinfo |
@@ -43,13 +32,12 @@ function test_correct_clocksource() {
     TEST_AVAILABLE_CLOCKSOURCE='tsc kvm-clock'
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for correct clocksource"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'correct clocksource'
+    assert_exit_code 0 'Expected RC=0 (ok) for correct clocksource' "${rc}"
 }
 
 function test_all_cpu_flags_available_and_wrong_clocksource() {
@@ -59,13 +47,12 @@ function test_all_cpu_flags_available_and_wrong_clocksource() {
     TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for wrong clocksource"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'wrong clocksource'
+    assert_exit_code 2 'Expected RC=2 (error) for wrong clocksource' "${rc}"
 }
 
 
@@ -81,6 +68,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0300_timer_and_clocksource_intel.check
     source "${PROGRAM_DIR}/../../lib/check/0300_timer_and_clocksource_intel.check"
 
@@ -91,5 +81,11 @@ function set_up() {
     # Reset mock variables
     TEST_CURRENT_CLOCKSOURCE=''
     TEST_AVAILABLE_CLOCKSOURCE=''
+
+    bashunit::mock LIB_FUNC_IS_INTEL 0
+    bashunit::mock LIB_FUNC_IS_VIRT_MICROSOFT 1
+    bashunit::mock LIB_FUNC_IS_CLOUD_GOOGLE 0
+    bashunit::mock LIB_FUNC_IS_CLOUD_AMAZON 1
+    bashunit::mock LIB_FUNC_IS_VIRT_KVM 0
 
 }

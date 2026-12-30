@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
-set -u  # treat unset variables as an error
+# bashunit: no-parallel-tests
+set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
     PROGRAM_DIR="${BASH_SOURCE[0]%/*}"
@@ -32,120 +28,34 @@ grep() {
 }
 
 
-function test_pmem_xfs_not_mounted() {
-
-    #arrange
-    pmem_xfs_mounts=()
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for pmem xfs not mounted"
-    fi
-    assert_true true
+# Columns: expected RC, label, mount lines...
+function provider_pmem_xfs_mountoption() {
+    bashunit::data_set 3 'pmem xfs not mounted'
+    bashunit::data_set 0 'dax=always' '/dev/pmem0 /hana/pmem/XXX/pmem0 xfs rw,relatime,attr2,dax=always,inode64,noquota 0 0'
+    bashunit::data_set 1 'legacy dax' '/dev/pmem0 /hana/pmem/XXX/pmem0 xfs rw,relatime,attr2,dax=always,inode64,noquota 0 0' '/dev/pmem1 /hana/pmem/XXX/pmem1 xfs rw,relatime,attr2,dax,inode64,noquota 0 0'
+    bashunit::data_set 2 'no dax' '/dev/pmem3 /hana/pmem/YYY/pmem3 xfs rw,relatime,attr2,inode64,noquota 0 0'
+    bashunit::data_set 2 'dax=inode' '/dev/pmem4 /hana/pmem/YYY/pmem4 xfs rw,relatime,attr2,dax=inode,inode64,noquota 0 0'
+    bashunit::data_set 2 'dax=never' '/dev/pmem5 /hana/pmem/YYY/pmem5 xfs rw,relatime,attr2,dax=never,inode64,noquota 0 0'
+    bashunit::data_set 2 'all wrong dax settings' '/dev/pmem3 /hana/pmem/YYY/pmem3 xfs rw,relatime,attr2,inode64,noquota 0 0' '/dev/pmem4 /hana/pmem/YYY/pmem4 xfs rw,relatime,attr2,dax=inode,inode64,noquota 0 0' '/dev/pmem5 /hana/pmem/YYY/pmem5 xfs rw,relatime,attr2,dax=never,inode64,noquota 0 0'
 }
 
-function test_pmem_xfs_ok_dax_always() {
+# @data_provider provider_pmem_xfs_mountoption
+function test_pmem_xfs_mountoption() {
 
     #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem0 /hana/pmem/XXX/pmem0 xfs rw,relatime,attr2,dax=always,inode64,noquota 0 0')
+    local -r expected_rc=$1
+    local -r label=$2
+    shift 2
+    pmem_xfs_mounts=("$@")
 
     #act
-    check_4150_pmem_xfs_mountoption_dax
+    local rc=0
+    check_4150_pmem_xfs_mountoption_dax || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for dax=always"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
-
-function test_pmem_xfs_warn_dax_legacy() {
-
-    #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem0 /hana/pmem/XXX/pmem0 xfs rw,relatime,attr2,dax=always,inode64,noquota 0 0')
-    pmem_xfs_mounts+=('/dev/pmem1 /hana/pmem/XXX/pmem1 xfs rw,relatime,attr2,dax,inode64,noquota 0 0')
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for legacy dax"
-    fi
-    assert_true true
-}
-
-function test_pmem_xfs_wrong_no_dax() {
-
-    #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem3 /hana/pmem/YYY/pmem3 xfs rw,relatime,attr2,inode64,noquota 0 0')
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for no dax"
-    fi
-    assert_true true
-}
-
-function test_pmem_xfs_wrong_dax_inode() {
-
-    #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem4 /hana/pmem/YYY/pmem4 xfs rw,relatime,attr2,dax=inode,inode64,noquota 0 0')
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for dax=inode"
-    fi
-    assert_true true
-}
-
-function test_pmem_xfs_wrong_dax_never() {
-
-    #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem5 /hana/pmem/YYY/pmem5 xfs rw,relatime,attr2,dax=never,inode64,noquota 0 0')
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for dax=never"
-    fi
-    assert_true true
-}
-
-function test_pmem_xfs_wrong_dax_all() {
-
-    #arrange
-    pmem_xfs_mounts=()
-    pmem_xfs_mounts+=('/dev/pmem3 /hana/pmem/YYY/pmem3 xfs rw,relatime,attr2,inode64,noquota 0 0')
-    pmem_xfs_mounts+=('/dev/pmem4 /hana/pmem/YYY/pmem4 xfs rw,relatime,attr2,dax=inode,inode64,noquota 0 0')
-    pmem_xfs_mounts+=('/dev/pmem5 /hana/pmem/YYY/pmem5 xfs rw,relatime,attr2,dax=never,inode64,noquota 0 0')
-
-    #act
-    check_4150_pmem_xfs_mountoption_dax
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for all wrong dax settings"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
@@ -158,6 +68,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/4150_pmem_xfs_mountoption_dax.check
     source "${PROGRAM_DIR}/../../lib/check/4150_pmem_xfs_mountoption_dax.check"

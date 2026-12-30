@@ -35,22 +35,15 @@ TEST_EXAMPLE_VALUE=''
 LIB_FUNC_IS_RHEL() { return 1; }
 LIB_FUNC_IS_SLES() { return 0; }
 
-#------------------------------------------------------------------
-# Helper function: Assert check was processed (RC != 99)
-# Use this in EVERY test to catch silent failures early!
-#------------------------------------------------------------------
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
-
 function set_up_before_script() {
     # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     # IMPORTANT: Do NOT source saphana-helper-funcs here!
     # Mock the functions you need instead (see above)

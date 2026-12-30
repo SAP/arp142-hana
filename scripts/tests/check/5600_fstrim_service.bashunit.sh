@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -15,40 +16,26 @@ systemctl() {
     esac
 }
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+# Columns: systemctl is-enabled RC, expected RC, label
+function provider_fstrim_timer() {
+    bashunit::data_set 1 0 'disabled timer'
+    bashunit::data_set 0 2 'enabled timer'
 }
 
-function test_disabled_timer_is_ok() {
-
+# @data_provider provider_fstrim_timer
+function test_fstrim_timer() {
     #arrange
-    timer_enabled_rc=1
+    timer_enabled_rc=$1
+    local -r expected_rc=$2
+    local -r label=$3
 
     #act
-    check_5600_fstrim_service
-    local rc=$?
+    local rc=0
+    check_5600_fstrim_service || rc=$?
 
     #assert
-    assert_check_processed ${rc} 'disabled timer'
-    assert_exit_code 0 'Expected RC=0 (ok) for disabled fstrim.timer' "${rc}"
-    assert_true true
-}
-
-function test_enabled_timer_is_error() {
-
-    #arrange
-    timer_enabled_rc=0
-
-    #act
-    check_5600_fstrim_service
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'enabled timer'
-    assert_exit_code 2 'Expected RC=2 (error) for enabled fstrim.timer' "${rc}"
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -59,7 +46,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/5600_fstrim_service.check
     source "${PROGRAM_DIR}/../../lib/check/5600_fstrim_service.check"
 }

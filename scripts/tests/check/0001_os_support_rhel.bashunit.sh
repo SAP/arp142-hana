@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2329
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,22 +10,15 @@ fi
 # Test inputs
 OS_VERSION=''
 TEST_TODAY=''
-TEST_RHEL4SAP=true
 
 # Mock platform detection
 LIB_FUNC_IS_RHEL() { return 0; }
-LIB_FUNC_IS_RHEL4SAP() { [[ ${TEST_RHEL4SAP} == true ]]; }
+LIB_FUNC_IS_RHEL4SAP() { return 0; }
 LIB_FUNC_TRIM() {
     local value="$1"
     value="${value#"${value%%[![:space:]]*}"}"
     value="${value%"${value##*[![:space:]]}"}"
     printf '%s' "${value}"
-}
-
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
 }
 
 function test_rhel_out_of_lifetime() {
@@ -71,7 +64,7 @@ function test_rhel_supported() {
 function test_rhel_general_support_expired() {
     #arrange
     OS_VERSION='9.2'
-    TEST_RHEL4SAP=false
+    bashunit::mock LIB_FUNC_IS_RHEL4SAP 1
 
     #act
     local rc=0
@@ -86,7 +79,7 @@ function test_rhel_general_support_active() {
     #arrange
     OS_VERSION='10.2'
     TEST_TODAY='20260101'
-    TEST_RHEL4SAP=false
+    bashunit::mock LIB_FUNC_IS_RHEL4SAP 1
 
     #act
     local rc=0
@@ -203,6 +196,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0001_os_support_rhel.check
     source "${PROGRAM_DIR}/../../lib/check/0001_os_support_rhel.check"
 }
@@ -210,5 +206,4 @@ function set_up_before_script() {
 function set_up() {
     OS_VERSION=''
     TEST_TODAY='20261225'
-    TEST_RHEL4SAP=true
 }

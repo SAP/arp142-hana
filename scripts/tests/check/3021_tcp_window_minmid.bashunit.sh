@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 # bashunit: no-parallel-tests
-#------------------------------------------------------------------
-# bashunit tests for check_3021_tcp_window_minmid
-#------------------------------------------------------------------
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,19 +7,11 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-# Guard to prevent double-loading
-[[ -n "${_3021_tcp_window_minmid_test_loaded:-}" ]] && return 0
-_3021_tcp_window_minmid_test_loaded=true
+mock_dir_3021=''
+OS_LEVEL=''
+LIB_FUNC_NORMALIZE_KERNEL_RETURN=''
 
-# Mock variables
-mock_tcp_rmem="4096    131072   16777216"
-mock_tcp_wmem="4096    16384   16777216"
-OS_LEVEL="5.4.0-default"
-is_ibmpower=1
-LIB_FUNC_NORMALIZE_KERNEL_RETURN=""
-
-# Mock functions
-LIB_FUNC_IS_IBMPOWER() { return ${is_ibmpower}; }
+# Mock functions (do NOT source saphana-helper-funcs)
 LIB_FUNC_NORMALIZE_KERNEL() { LIB_FUNC_NORMALIZE_KERNEL_RETURN="${1%%-*}"; }
 LIB_FUNC_COMPARE_VERSIONS() {
     # Simplified version comparison: returns 0 if equal, 1 if first higher, 2 if second higher
@@ -33,182 +22,63 @@ LIB_FUNC_COMPARE_VERSIONS() {
     if [[ "$higher" == "$v1" ]]; then return 1; else return 2; fi
 }
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+# Columns: OS_LEVEL, is IBM Power (0=yes, 1=no), tcp_rmem, tcp_wmem, expected RC, label
+function provider_tcp_window_minmid() {
+    bashunit::data_set '5.4.0-default'  1 '4096    131072   16777216' '4096    16384   16777216' 0 'modern kernel correct values'
+    bashunit::data_set '4.12.0-default' 1 '4096    87380   16777216'  '4096    16384   16777216' 0 'older kernel correct values'
+    bashunit::data_set '5.4.0-default'  1 '8192    65536   16777216'  '4096    16384   16777216' 1 'wrong rmem MIN/MID'
+    bashunit::data_set '5.4.0-default'  1 '4096    131072   16777216' '8192    32768   16777216' 1 'wrong wmem MIN/MID'
+    bashunit::data_set '4.4.0-default'  0 '65536    87380   16777216' '65536    16384   16777216' 0 'IBM Power old kernel 64K page size'
+    bashunit::data_set '5.4.0-default'  0 '4096    131072   16777216' '4096    16384   16777216' 0 'IBM Power modern kernel'
+    bashunit::data_set '5.4.0-default'  1 '8192    65536   16777216'  '8192    32768   16777216' 1 'both rmem and wmem wrong'
 }
 
-# Create mock proc directory structure
-create_mock_files() {
-    mkdir -p "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4"
-    echo "${mock_tcp_rmem}" > "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_rmem"
-    echo "${mock_tcp_wmem}" > "${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_wmem"
-}
+# @data_provider provider_tcp_window_minmid
+function test_tcp_window_minmid() {
 
-setup_test() {
-    create_mock_files
-    export path_to_tcp_rmem="${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_rmem"
-    export path_to_tcp_wmem="${PROGRAM_DIR}/mock_proc_3021/sys/net/ipv4/tcp_wmem"
-    export OS_LEVEL
+    #arrange
+    OS_LEVEL=$1
+    if [[ $2 -eq 0 ]]; then
+        bashunit::mock LIB_FUNC_IS_IBMPOWER true
+    else
+        bashunit::mock LIB_FUNC_IS_IBMPOWER false
+    fi
+    echo "$3" > "${mock_dir_3021}/sys/net/ipv4/tcp_rmem"
+    echo "$4" > "${mock_dir_3021}/sys/net/ipv4/tcp_wmem"
+    local -r expected_rc=$5
+    local -r label=$6
+
+    #act
+    local rc=0
+    check_3021_tcp_window_minmid || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
     set +eE
+
+    [[ -n "${_3021_test_loaded:-}" ]] && return 0
+    _3021_test_loaded=true
+
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/3021_tcp_window_minmid.check
     source "${PROGRAM_DIR}/../../lib/check/3021_tcp_window_minmid.check"
 }
 
 function set_up() {
-    # Reset mock variables to good defaults for modern kernel on Intel
-    mock_tcp_rmem="4096    131072   16777216"
-    mock_tcp_wmem="4096    16384   16777216"
-    OS_LEVEL="5.4.0-default"
-    is_ibmpower=1    # 1 = not IBM Power (return failure)
+    mock_dir_3021="${PROGRAM_DIR}/mock_proc_3021"
+    mkdir -p "${mock_dir_3021}/sys/net/ipv4"
+    export path_to_tcp_rmem="${mock_dir_3021}/sys/net/ipv4/tcp_rmem"
+    export path_to_tcp_wmem="${mock_dir_3021}/sys/net/ipv4/tcp_wmem"
+    export OS_LEVEL
 }
 
 function tear_down_after_script() {
     rm -rf "${PROGRAM_DIR}/mock_proc_3021"
-}
-
-#------------------------------------------------------------------
-# Test: Modern kernel with correct MIN/MID values - should return RC=0
-#------------------------------------------------------------------
-function test_modern_kernel_correct_values() {
-    #arrange
-    OS_LEVEL="5.4.0-default"    # kernel >= 4.20
-    mock_tcp_rmem="4096    131072   16777216"   # MIN=4096, MID=131072
-    mock_tcp_wmem="4096    16384   16777216"    # MIN=4096, MID=16384
-    is_ibmpower=1
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}"
-    assert_exit_code 0 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: Older kernel (< 4.20) with correct MIN/MID values - should return RC=0
-#------------------------------------------------------------------
-function test_older_kernel_correct_values() {
-    #arrange
-    OS_LEVEL="4.12.0-default"   # kernel < 4.20
-    mock_tcp_rmem="4096    87380   16777216"    # MIN=4096, MID=87380 (old default)
-    mock_tcp_wmem="4096    16384   16777216"    # MIN=4096, MID=16384
-    is_ibmpower=1
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}"
-    assert_exit_code 0 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: Wrong rmem MIN/MID values - should return RC=1
-#------------------------------------------------------------------
-function test_wrong_rmem_minmid() {
-    #arrange
-    OS_LEVEL="5.4.0-default"
-    mock_tcp_rmem="8192    65536   16777216"    # Wrong MIN and MID
-    mock_tcp_wmem="4096    16384   16777216"
-    is_ibmpower=1
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}"
-    assert_exit_code 1 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: Wrong wmem MIN/MID values - should return RC=1
-#------------------------------------------------------------------
-function test_wrong_wmem_minmid() {
-    #arrange
-    OS_LEVEL="5.4.0-default"
-    mock_tcp_rmem="4096    131072   16777216"
-    mock_tcp_wmem="8192    32768   16777216"    # Wrong MIN and MID
-    is_ibmpower=1
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}"
-    assert_exit_code 1 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: IBM Power old kernel (< 4.10) with 64K page size values
-#------------------------------------------------------------------
-function test_ibmpower_old_kernel_correct_values() {
-    #arrange
-    OS_LEVEL="4.4.0-default"    # kernel < 4.10
-    mock_tcp_rmem="65536    87380   16777216"   # 64K page size MIN
-    mock_tcp_wmem="65536    16384   16777216"   # 64K page size MIN
-    is_ibmpower=0    # 0 = is IBM Power
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" "IBM Power old kernel"
-    assert_exit_code 0 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: IBM Power modern kernel with standard values
-#------------------------------------------------------------------
-function test_ibmpower_modern_kernel_correct_values() {
-    #arrange
-    OS_LEVEL="5.4.0-default"    # kernel >= 4.20
-    mock_tcp_rmem="4096    131072   16777216"
-    mock_tcp_wmem="4096    16384   16777216"
-    is_ibmpower=0    # 0 = is IBM Power
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" "IBM Power modern kernel"
-    assert_exit_code 0 '' "${rc}"
-}
-
-#------------------------------------------------------------------
-# Test: Both rmem and wmem wrong - should return RC=1
-#------------------------------------------------------------------
-function test_both_minmid_wrong() {
-    #arrange
-    OS_LEVEL="5.4.0-default"
-    mock_tcp_rmem="8192    65536   16777216"    # Wrong
-    mock_tcp_wmem="8192    32768   16777216"    # Wrong
-    is_ibmpower=1
-    setup_test
-
-    #act
-    check_3021_tcp_window_minmid
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}"
-    assert_exit_code 1 '' "${rc}"
 }

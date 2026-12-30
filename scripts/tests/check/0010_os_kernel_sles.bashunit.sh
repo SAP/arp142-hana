@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -14,18 +10,12 @@ fi
 # Mock variables
 OS_VERSION=''
 OS_LEVEL=''
-COMPARE_VERSIONS_RC=0
 
 # Mock functions
 LIB_FUNC_IS_INTEL() { return 0 ; }
 LIB_FUNC_IS_SLES() { return 0 ; }
 LIB_FUNC_NORMALIZE_KERNELn() { : ; }
-
-LIB_FUNC_COMPARE_VERSIONS() {
-    # shellcheck disable=SC2086
-    return $COMPARE_VERSIONS_RC ;
-}
-
+LIB_FUNC_COMPARE_VERSIONS() { return 0 ; }
 
 function test_sles_not_supported() {
 
@@ -33,45 +23,42 @@ function test_sles_not_supported() {
     OS_VERSION='11.3'
 
     #act
-    check_0010_os_kernel_sles
+    local rc=0
+    check_0010_os_kernel_sles || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for unsupported SLES"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'unsupported SLES'
+    assert_exit_code 2 'Expected RC=2 (error) for unsupported SLES' "${rc}"
 }
 
 function test_sles_supported_kernel_tolow() {
 
     #arrange
     OS_VERSION='15.7'
-    COMPARE_VERSIONS_RC=2
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 2
 
     #act
-    check_0010_os_kernel_sles
+    local rc=0
+    check_0010_os_kernel_sles || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for kernel too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'kernel too low'
+    assert_exit_code 2 'Expected RC=2 (error) for kernel too low' "${rc}"
 }
 
 function test_sles_supported_kernel_ok() {
 
     #arrange
     OS_VERSION='15.7'
-    COMPARE_VERSIONS_RC=1
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 1
 
     #act
-    check_0010_os_kernel_sles
+    local rc=0
+    check_0010_os_kernel_sles || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for supported kernel"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'supported kernel'
+    assert_exit_code 0 'Expected RC=0 (ok) for supported kernel' "${rc}"
 }
 
 
@@ -87,6 +74,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0010_os_kernel_sles.check
     source "${PROGRAM_DIR}/../../lib/check/0010_os_kernel_sles.check"
 
@@ -97,6 +87,5 @@ function set_up() {
     # Reset mock variables
     OS_VERSION=
     OS_LEVEL=
-    COMPARE_VERSIONS_RC=0
 
 }

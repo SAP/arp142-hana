@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,180 +7,34 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-# Mock variables for CPU node data
-cpu_nodes=()
-
-# Mock functions
-LIB_FUNC_IS_BARE_METAL() { return 1 ; }
-
-# Override grep to fake /sys/devices/system/node/node*/cpulist
-grep() {
-
-    #we fake <(grep -H "^.*$" -r /sys/devices/system/node/node*/cpulist)
-    case "$*" in
-        *'cpulist')     printf "%s\n" "${cpu_nodes[@]}" ;;
-
-        *)              command grep "$@" ;; # bashunit requires grep
-    esac
+# Columns: CPU node data, expected RC, label
+function provider_cpu_distribution() {
+    bashunit::data_set '/sys/devices/system/node/node6/cpulist:0-39' 0 '1 NUMA with node'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:\n/sys/devices/system/node/node6/cpulist:0-39' 0 '2 NUMA with empty node0'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:40-79\n/sys/devices/system/node/node6/cpulist:0-39' 0 '2 NUMA with same CPU count'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:40-59,60-79\n/sys/devices/system/node/node6/cpulist:0-39' 0 '2 NUMA with multiple CPU ranges'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:0-7,16-23,32-39,48-55\n/sys/devices/system/node/node6/cpulist:0-31' 0 'complicated CPU ranges'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:0-39\n/sys/devices/system/node/node2/cpulist:\n/sys/devices/system/node/node4/cpulist:0-39\n/sys/devices/system/node/node6/cpulist:' 0 'ignoring nodes with no CPUs'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:0-15\n/sys/devices/system/node/node6/cpulist:0-7' 2 'imbalanced CPUs'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:0-21\n/sys/devices/system/node/node4/cpulist:0-49\n/sys/devices/system/node/node6/cpulist:0-49' 2 'NUMA0 below margin'
+    bashunit::data_set $'/sys/devices/system/node/node0/cpulist:0-29\n/sys/devices/system/node/node4/cpulist:0-19\n/sys/devices/system/node/node6/cpulist:0-19' 2 'NUMA0 above margin'
 }
 
-
-function test_1numa_with_node_ok() {
+# @data_provider provider_cpu_distribution
+function test_cpu_distribution() {
 
     #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-39')
+    local -r expected_rc=$2 label=$3
+    bashunit::mock grep <<< "$1"
 
     #act
-    check_1230_cpu_distribution_virt
+    local rc=0
+    check_1230_cpu_distribution_virt || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 1 NUMA with node"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
-
-function test_2numa_with_numa0_empty_ignore() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-39')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 2 NUMA with empty node0"
-    fi
-    assert_true true
-}
-
-function test_2numa_with_both_nodes_same_cpu() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:40-79')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-39')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 2 NUMA with same CPU count"
-    fi
-    assert_true true
-}
-
-function test_2numa_with_numa0_multiple_cpu_ranges_simple() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:40-59,60-79')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-39')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 2 NUMA with multiple CPU ranges"
-    fi
-    assert_true true
-}
-
-function test_2numa_with_numa0_multiple_cpu_ranges_complicated() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:0-7,16-23,32-39,48-55')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-31')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for complicated CPU ranges"
-    fi
-    assert_true true
-}
-
-function test_numa_ignore_nodes_with_no_cpus() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:0-39')
-    cpu_nodes+=('/sys/devices/system/node/node2/cpulist:')
-    cpu_nodes+=('/sys/devices/system/node/node4/cpulist:0-39')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) ignoring nodes with no CPUs"
-    fi
-    assert_true true
-}
-
-function test_2numa_with_both_out_margin() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:0-15')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-7')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for imbalanced CPUs"
-    fi
-    assert_true true
-}
-
-function test_3numa_with_numa0_lt_margin() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:0-21')
-    cpu_nodes+=('/sys/devices/system/node/node4/cpulist:0-49')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-49')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for NUMA0 below margin"
-    fi
-    assert_true true
-}
-
-function test_3numa_with_numa0_gt_margin() {
-
-    #arrange
-    cpu_nodes=()
-    cpu_nodes+=('/sys/devices/system/node/node0/cpulist:0-29')
-    cpu_nodes+=('/sys/devices/system/node/node4/cpulist:0-19')
-    cpu_nodes+=('/sys/devices/system/node/node6/cpulist:0-19')
-
-    #act
-    check_1230_cpu_distribution_virt
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for NUMA0 above margin"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
@@ -197,6 +47,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/1230_cpu_distribution_virt.check
     source "${PROGRAM_DIR}/../../lib/check/1230_cpu_distribution_virt.check"
@@ -204,8 +56,5 @@ function set_up_before_script() {
 }
 
 function set_up() {
-
-    # Reset mock variables
-    cpu_nodes=()
-
+    bashunit::mock LIB_FUNC_IS_BARE_METAL 1
 }

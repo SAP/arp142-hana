@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -17,248 +13,50 @@ OS_NAME=''
 TEST_INTEL_IDLE='intel_idle'
 TEST_driverMaxCstate=0
 TEST_maxCstateLatency=0
-TEST_maxForceLatency=0
 
-# Mock functions
-LIB_FUNC_IS_INTEL() { return 0 ; }
-LIB_FUNC_IS_SLES() { return 0 ; }
-LIB_FUNC_IS_RHEL() { return 1 ; }
-LIB_FUNC_IS_ROOT() { return 0 ; }
-
-hexdump() {
-    #we fake $(hexdump -e '"%i"' /dev/cpu_dma_latency)
-    printf "%s\n" "${TEST_maxForceLatency}"
+# Columns: OS version, driver max_cstate, C-state latency, force latency, expected RC, label
+function provider_cstate_latency() {
+    bashunit::data_set '12.5' 6 33         2000000000 2 'C-state latency too high'
+    bashunit::data_set '12.5' 6 2000000000 70         2 'force latency too high'
+    bashunit::data_set '12.5' 6 10         2000000000 0 'C-state latency 10'
+    bashunit::data_set '12.5' 6 2000000000 3          0 'force latency 3'
+    bashunit::data_set '12.5' 1 3          2000000000 0 'low C-state latency'
+    bashunit::data_set '12.5' 6 1          2000000000 1 'latency exactly 1'
+    bashunit::data_set '12.5' 6 2          2000000000 1 'latency exactly C1'
+    bashunit::data_set '15.4' 6 5          2000000000 0 'SLES 15'
+    bashunit::data_set '12.5' 0 1          2000000000 1 'driver max_cstate 0'
+    bashunit::data_set '12.5' 6 0          2000000000 2 'latency zero'
+    bashunit::data_set '12.5' 6 15         8          0 'force latency limiting C-state'
 }
 
+# @data_provider provider_cstate_latency
+function test_cstate_latency() {
+    OS_VERSION=$1
+    TEST_driverMaxCstate=$2
+    TEST_maxCstateLatency=$3
+    bashunit::mock hexdump <<< "$4"
+    local -r expected_rc=$5 label=$6
 
-function test_latency_cstate_high_cstatelatency_too_high33() {
+    local rc=0
+    check_1410_cpu_idle_intel_cstates_intel || rc=$?
 
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=33            #C1=3, C1E=10, C3=33, C6=133
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for C-state latency too high"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
-function test_latency_cstate_high_forcelatency_too_high() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=2000000000
-    TEST_maxForceLatency=70
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for force latency too high"
-    fi
-    assert_true true
-}
-
-function test_latency_cstate_high_cstatelatency_correct10() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=10
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for C-state latency 10"
-    fi
-    assert_true true
-}
-
-function test_latency_cstate_high_forcelatency_correct3() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=2000000000
-    TEST_maxForceLatency=3
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for force latency 3"
-    fi
-    assert_true true
-}
-
-function test_latency_cstate_too_low_cstatelatency_too_low() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=1
-    TEST_maxCstateLatency=3
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for low C-state latency"
-    fi
-    assert_true true
-}
-
-function test_latency_cstate_latency_exactly1_should_warn() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=1
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for latency exactly 1"
-    fi
-    assert_true true
-}
-
-function test_latency_cstate_latency_exactlyC1_should_warn() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=2
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for latency exactly C1"
-    fi
-    assert_true true
-}
-
-# OS VERSION TESTS
-function test_sles15_supported() {
-
-    #arrange
-    OS_VERSION='15.4'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=5
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES 15"
-    fi
-    assert_true true
-}
-
-
-# ROOT PERMISSION TESTS
 function test_non_root_warning() {
-
-    #arrange
-    # shellcheck disable=SC2329
-    LIB_FUNC_IS_ROOT() { return 1 ; }  # Mock non-root
+    bashunit::mock LIB_FUNC_IS_ROOT 1
     OS_VERSION='12.5'
     TEST_driverMaxCstate=6
     TEST_maxCstateLatency=5
-    TEST_maxForceLatency=2000000000
+    bashunit::mock hexdump <<< '2000000000'
 
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-    local rc=$?
+    local rc=0
+    check_1410_cpu_idle_intel_cstates_intel || rc=$?
 
-    # Restore mock
-    # shellcheck disable=SC2329
-    LIB_FUNC_IS_ROOT() { return 0 ; }
-
-    #assert
-    if [[ $rc -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for non-root"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'non-root'
+    assert_exit_code 0 'Expected RC=0 (ok) for non-root' "${rc}"
 }
-
-# DRIVER MAX CSTATE WARNING
-function test_driver_maxcstate_warning() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=0  # Restrictive max_cstate
-    TEST_maxCstateLatency=1  # Low latency that triggers warning
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for driver max_cstate 0"
-    fi
-    assert_true true
-}
-
-# EDGE CASES
-function test_latency_zero_should_error() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=0
-    TEST_maxForceLatency=2000000000
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for latency zero"
-    fi
-    assert_true true
-}
-
-function test_force_latency_limits_cstate() {
-
-    #arrange
-    OS_VERSION='12.5'
-    TEST_driverMaxCstate=6
-    TEST_maxCstateLatency=15  # Higher than force latency
-    TEST_maxForceLatency=8    # Lower, should limit
-
-    #act
-    check_1410_cpu_idle_intel_cstates_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for force latency limiting C-state"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
@@ -272,6 +70,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/1410_cpu_idle_intel_cstates_intel.check
     source "${PROGRAM_DIR}/../../lib/check/1410_cpu_idle_intel_cstates_intel.check"
 
@@ -284,6 +85,10 @@ function set_up() {
     OS_NAME=
     TEST_driverMaxCstate=0
     TEST_maxCstateLatency=0
-    TEST_maxForceLatency=0
+
+    bashunit::mock LIB_FUNC_IS_INTEL 0
+    bashunit::mock LIB_FUNC_IS_SLES 0
+    bashunit::mock LIB_FUNC_IS_RHEL 1
+    bashunit::mock LIB_FUNC_IS_ROOT 0
 
 }

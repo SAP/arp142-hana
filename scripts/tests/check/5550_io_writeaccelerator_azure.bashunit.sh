@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit: 5550_io_writeaccelerator_azure
-# Tests for Premium SSD v1 Write Accelerator check on Azure
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,215 +7,56 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-# Guard to avoid reloading
-[[ -n "${_5550_io_writeaccelerator_azure_test_loaded:-}" ]] && return 0
-_5550_io_writeaccelerator_azure_test_loaded=true
-
-# Variables to control cloud platform simulation
-is_microsoft_cloud=0
-
-# Mock variables
 _imds_disks_response=''
 
-# Mock functions
-LIB_FUNC_IS_CLOUD_MICROSOFT() { return ${is_microsoft_cloud} ; }
-
-# Mock curl to prevent actual HTTP calls
-curl() { printf ''; return 1; }
-
-function test_not_on_azure() {
-    #arrange
-    is_microsoft_cloud=1
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: expected RC, cloud-function RC, label, IMDS disk response
+function provider_writeaccelerator_disks() {
+    bashunit::data_set 3 1 'not Azure' ''
+    bashunit::data_set 1 0 'IMDS unavailable' ''
+    bashunit::data_set 3 0 'no Premium SSD v1 disks' '[{"lun":0,"caching":"None","managedDisk":{"storageAccountType":"StandardSSD_LRS","id":"..."}}]'
+    bashunit::data_set 0 0 'Premium v1 Write Accelerator enabled' '[{"lun":0,"caching":"None","writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":512}]'
+    bashunit::data_set 1 0 'Premium v1 Write Accelerator disabled' '[{"lun":8,"caching":"None","writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":4066}]'
+    bashunit::data_set 0 0 'multiple Premium v1 disks all enabled' '[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
+    bashunit::data_set 0 0 'multiple Premium v1 disks one enabled' '[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
+    bashunit::data_set 1 0 'multiple Premium v1 disks none enabled' '[{"lun":0,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
+    bashunit::data_set 0 0 'Premium v1 enabled with v2 and Ultra disks' '[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":4,"managedDisk":{"storageAccountType":"PremiumV2_LRS","id":"..."}},{"lun":5,"managedDisk":{"storageAccountType":"UltraSSD_LRS","id":"..."}}]'
+    bashunit::data_set 1 0 'Premium v1 Write Accelerator field absent' '[{"lun":8,"caching":"None","managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":4066}]'
+    bashunit::data_set 1 0 'Premium v2 and disabled Premium v1' '[{"lun":4,"name":"name4","createOption":"Attach","caching":"None","managedDisk":{"storageAccountType":"PremiumV2_LRS","id":"..."},"deleteOption":"Detach","diskSizeGB":4096,"toBeDetached":false},{"lun":8,"name":"name8","createOption":"Attach","caching":"None","writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"deleteOption":"Detach","diskSizeGB":4066,"toBeDetached":false}]'
 }
 
-function test_imds_not_available() {
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response=''
+# @data_provider provider_writeaccelerator_disks
+function test_writeaccelerator_disks() {
+    # arrange
+    local -r expected_rc=$1
+    local -r cloud_rc=$2
+    local -r label=$3
+    _imds_disks_response=$4
+    bashunit::mock LIB_FUNC_IS_CLOUD_MICROSOFT "${cloud_rc}"
+    bashunit::mock curl 1
 
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
+    # act
+    local rc=0
+    check_5550_io_writeaccelerator_azure || rc=$?
 
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_no_premium_disks() {
-    #arrange
-    is_microsoft_cloud=0
-    # real structure: storageAccountType only inside managedDisk, no writeAcceleratorEnabled for non-WA disk types
-    _imds_disks_response='[{"lun":0,"caching":"None","managedDisk":{"storageAccountType":"StandardSSD_LRS","id":"..."}}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_premium_wa_enabled() {
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":0,"caching":"None","writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":512}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_premium_wa_disabled() {
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":8,"caching":"None","writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":4066}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_multiple_disks_all_wa_enabled() {
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_multiple_disks_one_wa_enabled_one_disabled() {
-    # At least one Premium v1 has WA enabled -> OK
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc - at least one WA enabled"
-    fi
-    assert_true true
-}
-
-function test_multiple_disks_none_wa_enabled() {
-    # No Premium v1 has WA enabled -> Warning
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":0,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":1,"writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_mixed_disk_types_premium_wa_enabled() {
-    # PremiumV2_LRS and UltraSSD_LRS have no writeAcceleratorEnabled field (real behaviour)
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":0,"writeAcceleratorEnabled":true,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."}},{"lun":4,"managedDisk":{"storageAccountType":"PremiumV2_LRS","id":"..."}},{"lun":5,"managedDisk":{"storageAccountType":"UltraSSD_LRS","id":"..."}}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc - PremiumV2_LRS/UltraSSD should be ignored"
-    fi
-    assert_true true
-}
-
-function test_premium_wa_field_absent() {
-    # Premium_LRS disk with no writeAcceleratorEnabled field -> treat as not enabled -> Warning
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":8,"caching":"None","managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"diskSizeGB":4066}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc - absent writeAcceleratorEnabled should be treated as not enabled"
-    fi
-    assert_true true
-}
-
-function test_real_world_premiumv2_and_premium_wa_disabled() {
-    # Real-world: PremiumV2_LRS (no WA field) + Premium_LRS with WA=false -> Warning
-    #arrange
-    is_microsoft_cloud=0
-    _imds_disks_response='[{"lun":4,"name":"name4","createOption":"Attach","caching":"None","managedDisk":{"storageAccountType":"PremiumV2_LRS","id":"..."},"deleteOption":"Detach","diskSizeGB":4096,"toBeDetached":false},{"lun":8,"name":"name8","createOption":"Attach","caching":"None","writeAcceleratorEnabled":false,"managedDisk":{"storageAccountType":"Premium_LRS","id":"..."},"deleteOption":"Detach","diskSizeGB":4066,"toBeDetached":false}]'
-
-    #act
-    check_5550_io_writeaccelerator_azure
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    # assert
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
     set +eE
 
+    [[ -n "${_5550_test_loaded:-}" ]] && return 0
+    _5550_test_loaded=true
+
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/5550_io_writeaccelerator_azure.check
     source "${PROGRAM_DIR}/../../lib/check/5550_io_writeaccelerator_azure.check"
 }
 
 function set_up() {
-    # Reset mock variables
-    is_microsoft_cloud=0
     _imds_disks_response=''
 }

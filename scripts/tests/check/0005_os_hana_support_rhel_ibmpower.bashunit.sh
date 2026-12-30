@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -15,319 +11,74 @@ fi
 LIB_PLATF_ARCHITECTURE=''
 LIB_PLATF_POWER_PLATFORM_BASE=''
 OS_VERSION=''
-IBMCLOUD_RC=1
 
 # Mock functions
 LIB_FUNC_IS_IBMPOWER() { return 0 ; }
 LIB_FUNC_IS_RHEL() { return 0 ; }
-LIB_FUNC_IS_CLOUD_IBM() { return "${IBMCLOUD_RC}" ; }
+LIB_FUNC_IS_CLOUD_IBM() { return 1 ; }
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+# Columns: architecture, power platform base, RHEL version, expected RC, label
+function provider_ibmpower_rhel() {
+    bashunit::data_set 'ppc64'   ''        ''     2 'big endian'
+    bashunit::data_set 'ppc64le' 'POWER7'  ''     2 'POWER7'
+    bashunit::data_set 'ppc64le' 'POWER8'  ''     2 'POWER8'
+    bashunit::data_set 'ppc64le' 'POWER9'  '7.9'  2 'POWER9 unsupported RHEL'
+    bashunit::data_set 'ppc64le' 'POWER9'  '8.8'  0 'POWER9 supported RHEL'
+    bashunit::data_set 'ppc64le' 'POWER10' '7.9'  2 'POWER10 unsupported RHEL'
+    bashunit::data_set 'ppc64le' 'POWER10' '8.10' 0 'POWER10 supported RHEL'
+    bashunit::data_set 'ppc64le' 'POWER10' '9.8'  0 'POWER10 RHEL 9.8 supported'
+    bashunit::data_set 'ppc64le' 'POWER11' '10.0' 0 'POWER11 RHEL 10.0 supported'
+    bashunit::data_set 'ppc64le' 'POWER11' '10.2' 0 'POWER11 RHEL 10.2 supported'
+    bashunit::data_set 'ppc64le' 'POWER11' '9.4'  2 'POWER11 RHEL 9.x not supported'
+    bashunit::data_set 'ppc64le' 'POWERx'  ''     2 'unsupported POWER generation'
+    bashunit::data_set 'ppc65le' 'POWER9'  ''     2 'unsupported architecture'
+    bashunit::data_set 'ppc64le' 'POWER90' '8.2'  2 'unhandled environment'
+    bashunit::data_set 'ppc64le' 'POWER9'  '8.9'  2 'unhandled RHEL version'
 }
 
-function test_bigendian_not_supported() {
-
+# @data_provider provider_ibmpower_rhel
+function test_ibmpower_rhel_support() {
     #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64'
+    LIB_PLATF_ARCHITECTURE=$1
+    LIB_PLATF_POWER_PLATFORM_BASE=$2
+    OS_VERSION=$3
+    local -r expected_rc=$4
+    local -r label=$5
 
     #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
+    local rc=0
+    check_0005_os_hana_support_rhel_ibmpower || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'big endian'
-    assert_exit_code 2 'Expected RC=2 (error) for big endian' "${rc}"
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
-function test_power7_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER7'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER7'
-    assert_exit_code 2 'Expected RC=2 (error) for POWER7' "${rc}"
+# Columns: power platform base, RHEL version, expected RC, label
+function provider_ibmcloud_rhel() {
+    bashunit::data_set 'POWER9'  '7.9'  2 'IBM Cloud POWER9 unsupported'
+    bashunit::data_set 'POWER9'  '8.10' 0 'IBM Cloud POWER9 supported'
+    bashunit::data_set 'POWER10' '7.9'  2 'IBM Cloud POWER10 unsupported'
+    bashunit::data_set 'POWER10' '9.4'  0 'IBM Cloud POWER10 supported'
 }
 
-function test_power8_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER8'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER8'
-    assert_exit_code 2 'Expected RC=2 (error) for POWER8' "${rc}"
-}
-
-function test_power9_rhel_not_supported() {
-
+# @data_provider provider_ibmcloud_rhel
+function test_ibmcloud_rhel_support() {
     #arrange
     LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-    OS_VERSION='7.9'
+    LIB_PLATF_POWER_PLATFORM_BASE=$1
+    OS_VERSION=$2
+    local -r expected_rc=$3
+    local -r label=$4
+    bashunit::mock LIB_FUNC_IS_CLOUD_IBM 0
 
     #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
+    local rc=0
+    check_0005_os_hana_support_rhel_ibmpower || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'POWER9 unsupported RHEL'
-    assert_exit_code 2 'Expected RC=2 (error) for POWER9 unsupported RHEL' "${rc}"
-}
-
-function test_power9_rhel_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-    OS_VERSION='8.8'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER9 supported RHEL'
-    assert_exit_code 0 'Expected RC=0 (ok) for POWER9 supported RHEL' "${rc}"
-}
-
-function test_power10_rhel_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
-    OS_VERSION='7.9'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER10 unsupported RHEL'
-    assert_exit_code 2 'Expected RC=2 (error) for POWER10 unsupported RHEL' "${rc}"
-}
-
-function test_power10_rhel_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
-    OS_VERSION='8.10'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER10 supported RHEL'
-    assert_exit_code 0 'Expected RC=0 (ok) for POWER10 supported RHEL' "${rc}"
-}
-
-function test_power10_rhel98_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
-    OS_VERSION='9.8'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER10 RHEL 9.8 supported'
-    assert_exit_code 0 'Expected RC=0 (ok) for POWER10 RHEL 9.8' "${rc}"
-}
-
-function test_power11_rhel10_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER11'
-    OS_VERSION='10.0'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER11 RHEL 10.0 supported'
-    assert_exit_code 0 'Expected RC=0 (ok) for POWER11 RHEL 10.0 supported' "${rc}"
-}
-
-function test_power11_rhel102_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER11'
-    OS_VERSION='10.2'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER11 RHEL 10.2 supported'
-    assert_exit_code 0 'Expected RC=0 (ok) for POWER11 RHEL 10.2 supported' "${rc}"
-}
-
-function test_power11_rhel9_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER11'
-    OS_VERSION='9.4'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'POWER11 RHEL 9.x not supported'
-    assert_exit_code 2 'Expected RC=2 (error) for POWER11 RHEL 9.x not supported' "${rc}"
-}
-
-function test_powerX_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWERx'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'unsupported POWER generation'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported POWER generation' "${rc}"
-}
-
-function test_architecture_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc65le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'unsupported architecture'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported architecture' "${rc}"
-}
-
-function test_environment_not_handled() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER90'
-    OS_VERSION='8.2'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'unhandled environment'
-    assert_exit_code 2 'Expected RC=2 (error) for unhandled environment' "${rc}"
-}
-
-function test_rhel_not_handled() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-    OS_VERSION='8.9'
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'unhandled RHEL version'
-    assert_exit_code 2 'Expected RC=2 (error) for unhandled RHEL version' "${rc}"
-}
-
-function test_ibmcloud_power9_rhel_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-    OS_VERSION='7.9'
-    IBMCLOUD_RC=0
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'IBM Cloud POWER9 unsupported'
-    assert_exit_code 2 'Expected RC=2 (error) for IBM Cloud POWER9 unsupported' "${rc}"
-}
-
-function test_ibmcloud_power9_rhel_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER9'
-    OS_VERSION='8.10'
-    IBMCLOUD_RC=0
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'IBM Cloud POWER9 supported'
-    assert_exit_code 0 'Expected RC=0 (ok) for IBM Cloud POWER9 supported' "${rc}"
-}
-
-function test_ibmcloud_power10_rhel_not_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
-    OS_VERSION='7.9'
-    IBMCLOUD_RC=0
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'IBM Cloud POWER10 unsupported'
-    assert_exit_code 2 'Expected RC=2 (error) for IBM Cloud POWER10 unsupported' "${rc}"
-}
-
-function test_ibmcloud_power10_rhel_supported() {
-
-    #arrange
-    LIB_PLATF_ARCHITECTURE='ppc64le'
-    LIB_PLATF_POWER_PLATFORM_BASE='POWER10'
-    OS_VERSION='9.4'
-    IBMCLOUD_RC=0
-
-    #act
-    check_0005_os_hana_support_rhel_ibmpower
-    local rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'IBM Cloud POWER10 supported'
-    assert_exit_code 0 'Expected RC=0 (ok) for IBM Cloud POWER10 supported' "${rc}"
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 
@@ -343,6 +94,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0005_os_hana_support_rhel_ibmpower.check
     source "${PROGRAM_DIR}/../../lib/check/0005_os_hana_support_rhel_ibmpower.check"
 
@@ -354,6 +108,5 @@ function set_up() {
     LIB_PLATF_ARCHITECTURE=
     LIB_PLATF_POWER_PLATFORM_BASE=
     OS_VERSION=
-    IBMCLOUD_RC=1
 
 }

@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -24,13 +20,12 @@ function test_hyperv_clocksource_warning() {
     TEST_CURRENT_CLOCKSOURCE='hyperv_clocksource_tsc_page'
 
     #act
-    check_0301_timer_and_clocksource_hyperv
+    local rc=0
+    check_0301_timer_and_clocksource_hyperv || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for supported but non-preferred Hyper-V clocksource"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'supported but non-preferred Hyper-V clocksource'
+    assert_exit_code 1 'Expected RC=1 (warning) for supported but non-preferred Hyper-V clocksource' "${rc}"
 }
 
 function test_tsc_clocksource_ok() {
@@ -39,29 +34,27 @@ function test_tsc_clocksource_ok() {
     TEST_CURRENT_CLOCKSOURCE='tsc'
 
     #act
-    check_0301_timer_and_clocksource_hyperv
+    local rc=0
+    check_0301_timer_and_clocksource_hyperv || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for tsc clocksource"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'tsc clocksource'
+    assert_exit_code 0 'Expected RC=0 (ok) for tsc clocksource' "${rc}"
 }
 
 function test_not_hyperv_skipped() {
 
     #arrange
-    LIB_FUNC_IS_VIRT_MICROSOFT() { return 1 ; }
+    bashunit::mock LIB_FUNC_IS_VIRT_MICROSOFT 1
     TEST_CURRENT_CLOCKSOURCE='acpi_pm'
 
     #act
-    check_0301_timer_and_clocksource_hyperv
+    local rc=0
+    check_0301_timer_and_clocksource_hyperv || rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for non-Hyper-V"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'non-Hyper-V'
+    assert_exit_code 3 'Expected RC=3 (skipped) for non-Hyper-V' "${rc}"
 }
 
 function test_wrong_clocksource() {
@@ -70,13 +63,12 @@ function test_wrong_clocksource() {
     TEST_CURRENT_CLOCKSOURCE='acpi_pm'
 
     #act
-    check_0301_timer_and_clocksource_hyperv
+    local rc=0
+    check_0301_timer_and_clocksource_hyperv || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for wrong clocksource"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'wrong clocksource'
+    assert_exit_code 2 'Expected RC=2 (error) for wrong clocksource' "${rc}"
 }
 
 
@@ -92,6 +84,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0301_timer_and_clocksource_hyperv.check
     source "${PROGRAM_DIR}/../../lib/check/0301_timer_and_clocksource_hyperv.check"
 
@@ -101,8 +96,5 @@ function set_up() {
 
     # Reset mock variables
     TEST_CURRENT_CLOCKSOURCE=''
-
-    # Reset mock functions to defaults
-    LIB_FUNC_IS_VIRT_MICROSOFT() { return 0 ; }
 
 }

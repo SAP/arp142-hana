@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -13,114 +9,59 @@ fi
 
 # Mock variables
 LIB_PLATF_NAME=''
-TEST_LIB_FUNC_IS_VIRT_KVM=0
 
 # Mock functions
 LIB_FUNC_IS_CLOUD_AMAZON() { return 0 ; }
 
-LIB_FUNC_IS_VIRT_KVM() {
-    return "${TEST_LIB_FUNC_IS_VIRT_KVM}"
+LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
+
+LIB_FUNC_IS_VIRT_XEN() { return 0 ; }
+
+
+function provider_amazon_vm() {
+    bashunit::data_set 't2.micro' 2 'unsupported VM'
+    bashunit::data_set 'x1.32xlarge' 1 'previous generation VM'
+    bashunit::data_set 'r4.16xlarge' 1 'previous generation VM r4'
+    bashunit::data_set 'x2idn.32xlarge' 0 'supported VM'
 }
 
-LIB_FUNC_IS_VIRT_XEN() {
-    return "${TEST_LIB_FUNC_IS_VIRT_KVM}"
-}
-
-
-function test_VM_not_supported() {
-
+# @data_provider provider_amazon_vm
+function test_VM_instances() {
     #arrange
-    LIB_PLATF_NAME='t2.micro'
-    TEST_LIB_FUNC_IS_VIRT_KVM=0
+    LIB_PLATF_NAME=$1
+    local -r expected_rc=$2
+    local -r label=$3
 
     #act
-    check_0102_supported_instances_amazon
+    local rc=0
+    check_0102_supported_instances_amazon || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for unsupported VM"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
-function test_VM_previous_generation() {
-
-    #arrange
-    LIB_PLATF_NAME='x1.32xlarge'
-    TEST_LIB_FUNC_IS_VIRT_KVM=0
-
-    #act
-    check_0102_supported_instances_amazon
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for previous generation VM"
-    fi
-    assert_true true
+function provider_amazon_bare_metal() {
+    bashunit::data_set 'x-18tb1.metal' 2 'unsupported bare metal'
+    bashunit::data_set 'u-18tb1.metal' 0 'supported bare metal'
 }
 
-function test_VM_previous_generation_r4() {
-
+# @data_provider provider_amazon_bare_metal
+function test_BareMetal_instances() {
     #arrange
-    LIB_PLATF_NAME='r4.16xlarge'
-    TEST_LIB_FUNC_IS_VIRT_KVM=0
+    LIB_PLATF_NAME=$1
+    local -r expected_rc=$2
+    local -r label=$3
+    bashunit::mock LIB_FUNC_IS_VIRT_KVM 1
+    bashunit::mock LIB_FUNC_IS_VIRT_XEN 1
 
     #act
-    check_0102_supported_instances_amazon
+    local rc=0
+    check_0102_supported_instances_amazon || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for previous generation VM r4"
-    fi
-    assert_true true
-}
-
-function test_VM_supported() {
-
-    #arrange
-    LIB_PLATF_NAME='x2idn.32xlarge'
-    TEST_LIB_FUNC_IS_VIRT_KVM=0
-
-    #act
-    check_0102_supported_instances_amazon
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for supported VM"
-    fi
-    assert_true true
-}
-
-function test_BareMetal_not_supported() {
-
-    #arrange
-    LIB_PLATF_NAME='x-18tb1.metal'
-    TEST_LIB_FUNC_IS_VIRT_KVM=1
-
-    #act
-    check_0102_supported_instances_amazon
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for unsupported BareMetal"
-    fi
-    assert_true true
-}
-
-function test_BareMetal_supported() {
-
-    #arrange
-    LIB_PLATF_NAME='u-18tb1.metal'
-    TEST_LIB_FUNC_IS_VIRT_KVM=1
-
-    #act
-    check_0102_supported_instances_amazon
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for supported BareMetal"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 
@@ -136,6 +77,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0102_supported_instances_amazon.check
     source "${PROGRAM_DIR}/../../lib/check/0102_supported_instances_amazon.check"
 
@@ -145,6 +89,5 @@ function set_up() {
 
     # Reset mock variables
     LIB_PLATF_NAME=
-    TEST_LIB_FUNC_IS_VIRT_KVM=0
 
 }
