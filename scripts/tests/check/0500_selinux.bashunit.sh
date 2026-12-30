@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -24,306 +20,76 @@ LIB_FUNC_STRINGCONTAIN() {
     [[ "$1" == *"$2"* ]]
 }
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    if [[ ${rc} -eq 99 ]]; then
-        bashunit::fail "RC=99 (unprocessed) - check logic did not reach a conclusion${context:+ in }${context}"
-    fi
+function provider_rhel_selinux() {
+    bashunit::data_set '9.4'  'Disabled'   0 'RHEL9 disabled'
+    bashunit::data_set '7.9'  'Disabled'   0 'RHEL7 disabled'
+    bashunit::data_set '8.8'  'Disabled'   0 'RHEL8 disabled'
+    bashunit::data_set '9.4'  'Permissive' 2 'RHEL9 permissive'
+    bashunit::data_set '10.0' 'Permissive' 0 'RHEL10 permissive'
+    bashunit::data_set '10.0' 'Disabled'   0 'RHEL10 disabled'
+    bashunit::data_set '10.0' 'Enforcing'  2 'RHEL10 enforcing'
+    bashunit::data_set '9.4'  'Enforcing'  2 'RHEL9 enforcing'
+}
+
+# @data_provider provider_rhel_selinux
+function test_rhel_selinux_mode() {
+
+    #arrange
+    OS_VERSION=$1
+    TEST_SELINUX_MODE=$2
+    local -r expected_rc=$3
+    local -r label=$4
+
+    #act
+    local rc=0
+    check_0500_selinux || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
+}
+
+function provider_sles_selinux() {
+    bashunit::data_set '12.5' 'Disabled'   3 'SLES12'
+    bashunit::data_set '15.6' 'Permissive' 3 'SLES15'
+    bashunit::data_set '16.0' 'Permissive' 0 'SLES16 permissive'
+    bashunit::data_set '16.0' 'Disabled'   0 'SLES16 disabled'
+    bashunit::data_set '16.0' 'Enforcing'  2 'SLES16 enforcing'
+    bashunit::data_set '11.4' 'Disabled'   1 'unsupported SLES release'
+}
+
+# @data_provider provider_sles_selinux
+function test_sles_selinux_mode() {
+
+    #arrange
+    bashunit::mock LIB_FUNC_IS_RHEL 1
+    bashunit::mock LIB_FUNC_IS_SLES 0
+    OS_VERSION=$1
+    TEST_SELINUX_MODE=$2
+    local -r expected_rc=$3
+    local -r label=$4
+
+    #act
+    local rc=0
+    check_0500_selinux || rc=$?
+
+    #assert
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function test_non_rhel_non_sles_skipped() {
 
     #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
+    bashunit::mock LIB_FUNC_IS_RHEL 1
 
     #act
-    check_0500_selinux
-    local rc=$?
+    local rc=0
+    check_0500_selinux || rc=$?
 
     #assert
-    if [[ ${rc} -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for non-RHEL/non-SLES"
-    fi
-    assert_true true
-}
-
-function test_rhel9_requires_disabled() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='9.4'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL9 disabled'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL9 with SELinux Disabled"
-    fi
-    assert_true true
-}
-
-function test_rhel7_requires_disabled() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='7.9'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL7 disabled'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL7 with SELinux Disabled"
-    fi
-    assert_true true
-}
-
-function test_rhel8_requires_disabled() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='8.8'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL8 disabled'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL8 with SELinux Disabled"
-    fi
-    assert_true true
-}
-
-function test_rhel9_permissive_is_error() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='9.4'
-    TEST_SELINUX_MODE='Permissive'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL9 permissive'
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for RHEL9 with SELinux Permissive"
-    fi
-    assert_true true
-}
-
-function test_rhel10_permissive_is_ok() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='10.0'
-    TEST_SELINUX_MODE='Permissive'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL10 permissive'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL10 with SELinux Permissive"
-    fi
-    assert_true true
-}
-
-function test_rhel10_disabled_is_ok() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='10.0'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL10 disabled'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for RHEL10 with SELinux Disabled"
-    fi
-    assert_true true
-}
-
-function test_rhel10_enforcing_is_error() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='10.0'
-    TEST_SELINUX_MODE='Enforcing'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL10 enforcing'
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for RHEL10 with SELinux Enforcing"
-    fi
-    assert_true true
-}
-
-function test_rhel9_enforcing_is_error() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    OS_VERSION='9.4'
-    TEST_SELINUX_MODE='Enforcing'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'RHEL9 enforcing'
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for RHEL9 with SELinux Enforcing"
-    fi
-    assert_true true
-}
-
-function test_sles12_skipped() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='12.5'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    if [[ ${rc} -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for SLES12"
-    fi
-    assert_true true
-}
-
-function test_sles15_skipped() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='15.6'
-    TEST_SELINUX_MODE='Permissive'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    if [[ ${rc} -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for SLES15"
-    fi
-    assert_true true
-}
-
-function test_sles16_permissive_is_ok() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='16.0'
-    TEST_SELINUX_MODE='Permissive'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'SLES16 permissive'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES16 with SELinux Permissive"
-    fi
-    assert_true true
-}
-
-function test_sles16_disabled_is_ok() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='16.0'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'SLES16 disabled'
-    if [[ ${rc} -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for SLES16 with SELinux Disabled"
-    fi
-    assert_true true
-}
-
-function test_sles16_enforcing_is_error() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='16.0'
-    TEST_SELINUX_MODE='Enforcing'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    assert_check_processed ${rc} 'SLES16 enforcing'
-    if [[ ${rc} -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for SLES16 with SELinux Enforcing"
-    fi
-    assert_true true
-}
-
-function test_unsupported_sles_release_warns() {
-
-    #arrange
-    LIB_FUNC_IS_RHEL() { return 1 ; }
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    OS_VERSION='11.4'
-    TEST_SELINUX_MODE='Disabled'
-
-    #act
-    check_0500_selinux
-    local rc=$?
-
-    #assert
-    if [[ ${rc} -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for unsupported SLES release"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'non-RHEL/non-SLES'
+    assert_exit_code 3 'Expected RC=3 (skipped) for non-RHEL/non-SLES' "${rc}"
 }
 
 function set_up_before_script() {
@@ -338,6 +104,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0500_selinux.check
     source "${PROGRAM_DIR}/../../lib/check/0500_selinux.check"
 
@@ -348,9 +117,5 @@ function set_up() {
     # Reset mock variables
     OS_VERSION='9.4'
     TEST_SELINUX_MODE='Disabled'
-
-    # Reset mock functions to default (RHEL)
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    LIB_FUNC_IS_SLES() { return 1 ; }
 
 }

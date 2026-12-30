@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -14,24 +10,18 @@ fi
 # Mock variables
 OS_LEVEL=''
 
-# Mock functions
-LIB_FUNC_IS_CLOUD_MICROSOFT() { return 0 ; }
-LIB_FUNC_IS_SLES() { return 0 ; }
-
-
 function test_kernel_azure_not_supported() {
 
     #arrange
     OS_LEVEL='4.12.14-122.103-azure'
 
     #act
-    check_0013_os_kernel_sles_azure
+    local rc=0
+    check_0013_os_kernel_sles_azure || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for Azure kernel"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'Azure kernel'
+    assert_exit_code 2 'Expected RC=2 (error) for Azure kernel' "${rc}"
 }
 
 function test_kernel_default_supported() {
@@ -40,13 +30,12 @@ function test_kernel_default_supported() {
     OS_LEVEL='4.12.14-122.103-default'
 
     #act
-    check_0013_os_kernel_sles_azure
+    local rc=0
+    check_0013_os_kernel_sles_azure || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for default kernel"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'default kernel'
+    assert_exit_code 0 'Expected RC=0 (ok) for default kernel' "${rc}"
 }
 
 
@@ -62,6 +51,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0013_os_kernel_sles_azure.check
     source "${PROGRAM_DIR}/../../lib/check/0013_os_kernel_sles_azure.check"
 
@@ -71,5 +63,8 @@ function set_up() {
 
     # Reset mock variables
     OS_LEVEL=
+
+    bashunit::mock LIB_FUNC_IS_CLOUD_MICROSOFT 0
+    bashunit::mock LIB_FUNC_IS_SLES 0
 
 }

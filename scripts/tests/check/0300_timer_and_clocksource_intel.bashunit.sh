@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2329
+# bashunit: no-parallel-tests
 
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -39,128 +34,35 @@ grep() {
 }
 
 
-function test_all_cpu_flags_available_and_correct_clocksource() {
-
-    #arrange
-    cpu_flags=()
-    cpu_flags+=('constant_tsc')
-    cpu_flags+=('nonstop_tsc')
-    cpu_flags+=('rdtscp')
-
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for all flags and correct clocksource"
-    fi
-    assert_true true
+function provider_cpu_flags_and_clocksource() {
+    # Columns: CPU flags, current clocksource, available clocksources, expected RC, label
+    bashunit::data_set 'constant_tsc nonstop_tsc rdtscp' 'tsc'       'tsc'            0 'all flags and correct clocksource'
+    bashunit::data_set 'constant_tsc nonstop_tsc rdtscp' 'kvm-clock' 'kvm-clock tsc' 2 'wrong clocksource'
+    bashunit::data_set 'constant_tsc nonstop_tsc'         'tsc'       'tsc'            1 'missing rdtscp'
+    bashunit::data_set 'constant_tsc nonstop_tsc'         'kvm-clock' 'kvm-clock tsc' 2 'missing rdtscp and wrong clocksource'
+    bashunit::data_set 'nonstop_tsc rdtscp'                'tsc'       'tsc'            1 'missing constant_tsc'
+    bashunit::data_set 'constant_tsc rdtscp'               'tsc'       'tsc'            1 'missing nonstop_tsc'
+    bashunit::data_set 'constant_tsc nonstop_tsc rdtscp' 'tsc'       'acpi_pm hpet'   1 'tsc not in available_clocksource'
 }
 
-function test_all_cpu_flags_available_and_wrong_clocksource() {
+# @data_provider provider_cpu_flags_and_clocksource
+function test_cpu_flags_and_clocksource() {
 
     #arrange
-    cpu_flags=()
-    cpu_flags+=('constant_tsc')
-    cpu_flags+=('nonstop_tsc')
-    cpu_flags+=('rdtscp')
-
-    TEST_CURRENT_CLOCKSOURCE='kvm-clock'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for wrong clocksource"
-    fi
-    assert_true true
-}
-
-function test_missing_rdtscp_but_correct_clocksource() {
-
-    #arrange
-    cpu_flags=()
-    cpu_flags+=('constant_tsc')
-    cpu_flags+=('nonstop_tsc')
-
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='tsc'
+    local -r flags=$1
+    TEST_CURRENT_CLOCKSOURCE=$2
+    TEST_AVAILABLE_CLOCKSOURCE=$3
+    local -r expected_rc=$4
+    local -r label=$5
+    IFS=' ' read -r -a cpu_flags <<< "${flags}"
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for missing rdtscp"
-    fi
-    assert_true true
-}
-
-function test_missing_rdtscp_and_wrong_clocksource() {
-
-    #arrange
-    cpu_flags=()
-    cpu_flags+=('constant_tsc')
-    cpu_flags+=('nonstop_tsc')
-
-    TEST_CURRENT_CLOCKSOURCE='kvm-clock'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for missing rdtscp and wrong clocksource"
-    fi
-    assert_true true
-}
-
-function test_missing_constant_tsc() {
-
-    #arrange
-    cpu_flags=()
-    cpu_flags+=('nonstop_tsc')
-    cpu_flags+=('rdtscp')
-
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    # RC=1 because missing constant_tsc triggers warning via _retval=77 path then falls through to warning
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for missing constant_tsc"
-    fi
-    assert_true true
-}
-
-function test_missing_nonstop_tsc() {
-
-    #arrange
-    cpu_flags=()
-    cpu_flags+=('constant_tsc')
-    cpu_flags+=('rdtscp')
-
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    # RC=1 because missing nonstop_tsc triggers warning via _retval=77 path then falls through to warning
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for missing nonstop_tsc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 
@@ -176,6 +78,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0300_timer_and_clocksource_intel.check
     source "${PROGRAM_DIR}/../../lib/check/0300_timer_and_clocksource_intel.check"
 
@@ -184,166 +89,107 @@ function set_up_before_script() {
 function test_not_intel_skipped() {
 
     #arrange
-    LIB_FUNC_IS_INTEL() { return 1 ; }
+    bashunit::mock LIB_FUNC_IS_INTEL 1
     TEST_CURRENT_CLOCKSOURCE='tsc'
     TEST_AVAILABLE_CLOCKSOURCE='tsc'
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for non-Intel"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'non-Intel'
+    assert_exit_code 3 'Expected RC=3 (skipped) for non-Intel' "${rc}"
 }
 
 function test_hyperv_skipped() {
 
     #arrange
-    LIB_FUNC_IS_VIRT_MICROSOFT() { return 0 ; }
+    bashunit::mock LIB_FUNC_IS_VIRT_MICROSOFT 0
     TEST_CURRENT_CLOCKSOURCE='tsc'
     TEST_AVAILABLE_CLOCKSOURCE='tsc'
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for Hyper-V"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'Hyper-V'
+    assert_exit_code 3 'Expected RC=3 (skipped) for Hyper-V' "${rc}"
 }
 
-function test_gcp_kvm_kvm_clock_ok() {
-
-    #arrange
-    LIB_FUNC_IS_CLOUD_GOOGLE() { return 0 ; }
-    LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
-    TEST_CURRENT_CLOCKSOURCE='kvm-clock'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    # reco='tsc|kvm-clock' - kvm-clock is accepted on GCP KVM
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for GCP KVM with kvm-clock"
-    fi
-    assert_true true
+function provider_gcp_kvm_clocksource() {
+    # Columns: CPU flags, current clocksource, available clocksources, expected RC, label
+    bashunit::data_set ''                              'kvm-clock' 'kvm-clock tsc'        0 'GCP KVM with kvm-clock'
+    bashunit::data_set 'constant_tsc nonstop_tsc rdtscp' 'tsc'       'kvm-clock tsc'        0 'GCP KVM with tsc'
+    bashunit::data_set ''                              'acpi_pm'   'kvm-clock tsc acpi_pm' 2 'GCP KVM with wrong clocksource'
 }
 
-function test_gcp_kvm_tsc_ok() {
+# @data_provider provider_gcp_kvm_clocksource
+function test_gcp_kvm_clocksource() {
 
     #arrange
-    LIB_FUNC_IS_CLOUD_GOOGLE() { return 0 ; }
-    LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
-    cpu_flags=('constant_tsc' 'nonstop_tsc' 'rdtscp')
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
+    local -r flags=$1
+    TEST_CURRENT_CLOCKSOURCE=$2
+    TEST_AVAILABLE_CLOCKSOURCE=$3
+    local -r expected_rc=$4
+    local -r label=$5
+    bashunit::mock LIB_FUNC_IS_CLOUD_GOOGLE 0
+    bashunit::mock LIB_FUNC_IS_VIRT_KVM 0
+    IFS=' ' read -r -a cpu_flags <<< "${flags}"
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    # reco='tsc|kvm-clock' - tsc is also accepted on GCP KVM
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for GCP KVM with tsc (also accepted)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
-function test_gcp_kvm_wrong_clocksource() {
-
-    #arrange
-    LIB_FUNC_IS_CLOUD_GOOGLE() { return 0 ; }
-    LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
-    TEST_CURRENT_CLOCKSOURCE='acpi_pm'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc acpi_pm'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for GCP KVM with wrong clocksource"
-    fi
-    assert_true true
+function provider_nongcp_kvm_clocksource() {
+    # Columns: CPU flags, current clocksource, available clocksources, expected RC, label
+    bashunit::data_set ''                              'kvm-clock' 'kvm-clock tsc' 0 'non-GCP KVM with kvm-clock'
+    bashunit::data_set 'constant_tsc nonstop_tsc rdtscp' 'tsc'       'kvm-clock tsc' 2 'non-GCP KVM with tsc'
 }
 
-function test_kvm_nongcp_kvm_clock_ok() {
+# @data_provider provider_nongcp_kvm_clocksource
+function test_nongcp_kvm_clocksource() {
 
     #arrange
-    LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
-    TEST_CURRENT_CLOCKSOURCE='kvm-clock'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
+    local -r flags=$1
+    TEST_CURRENT_CLOCKSOURCE=$2
+    TEST_AVAILABLE_CLOCKSOURCE=$3
+    local -r expected_rc=$4
+    local -r label=$5
+    bashunit::mock LIB_FUNC_IS_VIRT_KVM 0
+    IFS=' ' read -r -a cpu_flags <<< "${flags}"
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for non-GCP KVM with kvm-clock"
-    fi
-    assert_true true
-}
-
-function test_kvm_nongcp_tsc_error() {
-
-    #arrange
-    LIB_FUNC_IS_VIRT_KVM() { return 0 ; }
-    cpu_flags=('constant_tsc' 'nonstop_tsc' 'rdtscp')
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='kvm-clock tsc'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    # reco='kvm-clock' - tsc is NOT accepted on non-GCP KVM
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for non-GCP KVM with tsc (should be kvm-clock)"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function test_amazon_tsc_ok() {
 
     #arrange
-    LIB_FUNC_IS_CLOUD_AMAZON() { return 0 ; }
+    bashunit::mock LIB_FUNC_IS_CLOUD_AMAZON 0
     cpu_flags=('constant_tsc' 'nonstop_tsc' 'rdtscp')
     TEST_CURRENT_CLOCKSOURCE='tsc'
     TEST_AVAILABLE_CLOCKSOURCE='tsc'
 
     #act
-    check_0300_timer_and_clocksource_intel
+    local rc=0
+    check_0300_timer_and_clocksource_intel || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for Amazon with tsc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'Amazon with tsc'
+    assert_exit_code 0 'Expected RC=0 (ok) for Amazon with tsc' "${rc}"
 }
-
-function test_all_flags_ok_but_tsc_not_in_available() {
-
-    #arrange
-    cpu_flags=('constant_tsc' 'nonstop_tsc' 'rdtscp')
-    TEST_CURRENT_CLOCKSOURCE='tsc'
-    TEST_AVAILABLE_CLOCKSOURCE='acpi_pm hpet'
-
-    #act
-    check_0300_timer_and_clocksource_intel
-
-    #assert
-    # tsc active but not listed as available - unintended fallback risk
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for tsc not in available_clocksource"
-    fi
-    assert_true true
-}
-
 
 function set_up() {
 
@@ -351,12 +197,5 @@ function set_up() {
     cpu_flags=()
     TEST_CURRENT_CLOCKSOURCE=''
     TEST_AVAILABLE_CLOCKSOURCE=''
-
-    # Reset mock functions to defaults
-    LIB_FUNC_IS_INTEL() { return 0 ; }
-    LIB_FUNC_IS_VIRT_MICROSOFT() { return 1 ; }
-    LIB_FUNC_IS_CLOUD_GOOGLE() { return 1 ; }
-    LIB_FUNC_IS_CLOUD_AMAZON() { return 1 ; }
-    LIB_FUNC_IS_VIRT_KVM() { return 1 ; }
 
 }

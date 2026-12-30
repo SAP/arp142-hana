@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 5010_io_scheduler_blockdevices_test.sh
-# Tests for I/O scheduler check on block devices
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -32,125 +29,31 @@ grep() {
     esac
 }
 
-function test_1scheduler_ok() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[noop]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: expected RC, space separated schedulers (one per block device), label
+function provider_io_scheduler() {
+    bashunit::data_set 0 '[noop]' '1 scheduler ok'
+    bashunit::data_set 1 '[cfq]' '1 scheduler wrong'
+    bashunit::data_set 0 '[noop] [deadline]' '2 schedulers both ok'
+    bashunit::data_set 1 '[cfq] [anticipatory]' '2 schedulers both wrong'
+    bashunit::data_set 1 '[cfq] [mq-deadline]' '2 schedulers 1 wrong'
+    bashunit::data_set 0 '[noop] [none] [deadline] [mq-deadline]' '4 schedulers all ok'
+    bashunit::data_set 1 '[cfq] [none] [deadline] [mq-deadline]' '4 schedulers 1 wrong'
 }
 
-function test_1scheduler_wrong() {
+# @data_provider provider_io_scheduler
+function test_io_scheduler_blockdevices() {
     #arrange
-    io_scheduler=()
-    io_scheduler+=('[cfq]')
+    local -r expected_rc=$1
+    local -r label=$3
+    read -r -a io_scheduler <<< "$2"
 
     #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
+    local rc=0
+    check_5010_io_scheduler_blockdevices || rc=$?
 
     #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_2scheduler_both_ok() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[noop]')
-    io_scheduler+=('[deadline]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_2scheduler_both_wrong() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[cfq]')
-    io_scheduler+=('[anticipatory]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_2scheduler_1_wrong() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[cfq]')
-    io_scheduler+=('[mq-deadline]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_4scheduler_all_ok() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[noop]')
-    io_scheduler+=('[none]')
-    io_scheduler+=('[deadline]')
-    io_scheduler+=('[mq-deadline]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_4scheduler_1_wrong() {
-    #arrange
-    io_scheduler=()
-    io_scheduler+=('[cfq]')
-    io_scheduler+=('[none]')
-    io_scheduler+=('[deadline]')
-    io_scheduler+=('[mq-deadline]')
-
-    #act
-    check_5010_io_scheduler_blockdevices
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -161,7 +64,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/5010_io_scheduler_blockdevices.check
     source "${PROGRAM_DIR}/../../lib/check/5010_io_scheduler_blockdevices.check"
 }

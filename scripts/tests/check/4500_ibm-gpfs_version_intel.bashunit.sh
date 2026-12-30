@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
-set -u  # treat unset variables as an error
+# bashunit: no-parallel-tests
+set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
     PROGRAM_DIR="${BASH_SOURCE[0]%/*}"
@@ -33,53 +29,30 @@ rpm() {
 }
 
 
-function test_gpfs_not_installed() {
-
-    #arrange
-    rpm_rc=1
-
-    #act
-    check_4500_ibm-gpfs_version_intel
-
-    #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for GPFS not installed"
-    fi
-    assert_true true
+# Columns: rpm RC, compare versions RC, expected RC, label
+function provider_gpfs_version() {
+    bashunit::data_set 1 0 3 'GPFS not installed'
+    bashunit::data_set 0 2 2 'GPFS version too low'
+    bashunit::data_set 0 1 0 'GPFS version ok'
 }
 
-function test_gpfs_version_toolow() {
+# @data_provider provider_gpfs_version
+function test_gpfs_version() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=2
+    rpm_rc=$1
+    compare_version_rc=$2
+    local -r expected_rc=$3
+    local -r label=$4
 
     #act
-    check_4500_ibm-gpfs_version_intel
+    local rc=0
+    check_4500_ibm-gpfs_version_intel || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for GPFS version too low"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
-
-function test_gpfs_version_ok() {
-
-    #arrange
-    rpm_rc=0
-    compare_version_rc=1
-
-    #act
-    check_4500_ibm-gpfs_version_intel
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for GPFS version ok"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
@@ -92,6 +65,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/4500_ibm-gpfs_version_intel.check
     source "${PROGRAM_DIR}/../../lib/check/4500_ibm-gpfs_version_intel.check"

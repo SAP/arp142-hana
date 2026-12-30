@@ -15,12 +15,6 @@ path_to_kernel_tainted=''
 path_to_module_taint=''
 mock_module_taint_dir=''
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
-
 function test_kernel_tainted_set0_untainted_ok() {
 
     #arrange
@@ -94,8 +88,6 @@ function test_kernel_tainted_set15_tainted_error() {
 function test_kernel_tainted_set1_lists_tainting_modules() {
 
     #arrange
-    local captured_error=''
-
     echo 1 > "${path_to_kernel_tainted}"
 
     mkdir -p "${mock_module_taint_dir}/hv_netvsc" "${mock_module_taint_dir}/hv_storvsc" "${mock_module_taint_dir}/livepatch_1"
@@ -103,10 +95,7 @@ function test_kernel_tainted_set1_lists_tainting_modules() {
     echo X > "${mock_module_taint_dir}/hv_storvsc/taint"
     echo OK > "${mock_module_taint_dir}/livepatch_1/taint"
 
-    # shellcheck disable=SC2329
-    logCheckError() {
-        captured_error+="${captured_error:+$'\n'}$*"
-    }
+    bashunit::spy logCheckError
 
     #act
     check_0090_os_kernel_tainted
@@ -115,19 +104,10 @@ function test_kernel_tainted_set1_lists_tainting_modules() {
     #assert
     assert_check_processed "${rc}"
     assert_exit_code 2 '' "${rc}"
-    if [[ "${captured_error}" != *"hv_netvsc:X"* ]]; then
-        bashunit::fail "Expected tainting module to be listed in output"
-    fi
-    if [[ "${captured_error}" != *"hv_storvsc:X"* ]]; then
-        bashunit::fail "Expected each tainting module to be listed in separate output lines"
-    fi
-    if [[ "${captured_error}" != *"livepatch_1:OK"* ]]; then
-        bashunit::fail "Expected OK module taint flags to be listed in output"
-    fi
-    if [[ "${captured_error}" == *"hv_netvsc:X,hv_storvsc:X"* ]]; then
-        bashunit::fail "Expected modules to be logged separately, not as a combined list"
-    fi
-    assert_true true
+    assert_have_been_called_with_any logCheckError 'Kernel tainting module with severe flags (is: hv_netvsc:X)'
+    assert_have_been_called_with_any logCheckError 'Kernel tainting module with severe flags (is: hv_storvsc:X)'
+    assert_have_been_called_with_any logCheckError 'Kernel tainting module with severe flags (is: livepatch_1:OK)'
+    assert_have_been_called_times 4 logCheckError
 }
 
 
@@ -138,6 +118,9 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/0090_os_kernel_tainted.check
     source "${PROGRAM_DIR}/../../lib/check/0090_os_kernel_tainted.check"

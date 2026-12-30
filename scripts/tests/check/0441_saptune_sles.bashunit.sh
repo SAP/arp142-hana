@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -13,132 +9,118 @@ fi
 
 # Mock variables
 OS_VERSION='15.4'
-compare_version_rc=0
-rpm_rc=0
-isused_rc=0
 
 # Mock functions
 LIB_FUNC_IS_SLES() { return 0 ; }
 LIB_FUNC_NORMALIZE_RPMn() { : ; }
-
-LIB_FUNC_COMPARE_VERSIONS() {
-    # shellcheck disable=SC2086
-    return $compare_version_rc ;
-}
-
-rpm() {
-    return "${rpm_rc}"
-}
-
-systemctl() {
-    return "${isused_rc}"
-}
+LIB_FUNC_COMPARE_VERSIONS() { return 0 ; }
+rpm() { return 0 ; }
+systemctl() { return 0 ; }
 
 grep() {
     case "$*" in
-        '-qs saptune'*)     return "${isused_rc}" ;;
+        '-qs saptune'*)     return 0 ;;
 
         *)                  command grep "$@" ;; # bashunit requires grep
     esac
 }
 
-
 function test_saptune_not_installed() {
 
     #arrange
-    rpm_rc=1
+    bashunit::mock rpm 1
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 3 ]]; then
-        bashunit::fail "Expected RC=3 (skipped) for saptune not installed"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune not installed'
+    assert_exit_code 3 'Expected RC=3 (skipped) for saptune not installed' "${rc}"
 }
 
 function test_saptune_ok() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=1
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 1
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for saptune ok"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune ok'
+    assert_exit_code 0 'Expected RC=0 (ok) for saptune ok' "${rc}"
 }
 
 function test_saptuneV3_old_but_not_used() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=2
-    isused_rc=1
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 2
+    bashunit::mock systemctl 1
+    grep() {
+        case "$*" in
+            '-qs saptune'*) return 1 ;;
+            *) command grep "$@" ;;
+        esac
+    }
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for saptune V3 old but not used"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune V3 old but not used'
+    assert_exit_code 1 'Expected RC=1 (warning) for saptune V3 old but not used' "${rc}"
 }
 
 function test_saptuneV_3old_and_used() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=2
-    isused_rc=0
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 2
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for saptune V3 old and used"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune V3 old and used'
+    assert_exit_code 2 'Expected RC=2 (error) for saptune V3 old and used' "${rc}"
 }
 
 function test_saptuneV2_old_but_not_used() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=2
-    isused_rc=1
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 2
+    bashunit::mock systemctl 1
+    grep() {
+        case "$*" in
+            '-qs saptune'*) return 1 ;;
+            *) command grep "$@" ;;
+        esac
+    }
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for saptune V2 old but not used"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune V2 old but not used'
+    assert_exit_code 1 'Expected RC=1 (warning) for saptune V2 old but not used' "${rc}"
 }
 
 function test_saptuneV2_old_and_used() {
 
     #arrange
-    rpm_rc=0
-    compare_version_rc=2
+    bashunit::mock LIB_FUNC_COMPARE_VERSIONS 2
 
     #act
-    check_0441_saptune_sles
+    local rc=0
+    check_0441_saptune_sles || rc=$?
 
     #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for saptune V2 old and used"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'saptune V2 old and used'
+    assert_exit_code 2 'Expected RC=2 (error) for saptune V2 old and used' "${rc}"
 }
 
 
@@ -154,6 +136,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0441_saptune_sles.check
     source "${PROGRAM_DIR}/../../lib/check/0441_saptune_sles.check"
 
@@ -163,8 +148,5 @@ function set_up() {
 
     # Reset mock variables
     OS_VERSION='15.4'
-    compare_version_rc=0
-    rpm_rc=0
-    isused_rc=0
 
 }

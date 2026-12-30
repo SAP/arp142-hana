@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2329
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,22 +11,15 @@ fi
 OS_VERSION=''
 TEST_TODAY=''
 TEST_LTSS_ACTIVE=false
-TEST_SLES4SAP=true
 
 # Mock platform detection
 LIB_FUNC_IS_SLES() { return 0; }
-LIB_FUNC_IS_SLES4SAP() { [[ ${TEST_SLES4SAP} == true ]]; }
+LIB_FUNC_IS_SLES4SAP() { return 0; }
 LIB_FUNC_TRIM() {
     local value="$1"
     value="${value#"${value%%[![:space:]]*}"}"
     value="${value%"${value##*[![:space:]]}"}"
     printf '%s' "${value}"
-}
-
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
 }
 
 function test_sles_out_of_lifetime() {
@@ -72,7 +65,7 @@ function test_sles_general_support_expired() {
     #arrange
     OS_VERSION='15.5'
     TEST_TODAY='20261225'
-    TEST_SLES4SAP=false
+    bashunit::mock LIB_FUNC_IS_SLES4SAP 1
 
     #act
     local rc=0
@@ -88,7 +81,7 @@ function test_sles_in_ltss() {
     OS_VERSION='15.5'
     TEST_TODAY='20261225'
     TEST_LTSS_ACTIVE=true
-    TEST_SLES4SAP=false
+    bashunit::mock LIB_FUNC_IS_SLES4SAP 1
 
     #act
     local rc=0
@@ -104,7 +97,7 @@ function test_sles_ltss_expired() {
     OS_VERSION='15.5'
     TEST_TODAY='20280101'
     TEST_LTSS_ACTIVE=true
-    TEST_SLES4SAP=false
+    bashunit::mock LIB_FUNC_IS_SLES4SAP 1
 
     #act
     local rc=0
@@ -184,6 +177,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0000_os_support_sles.check
     source "${PROGRAM_DIR}/../../lib/check/0000_os_support_sles.check"
 }
@@ -192,8 +188,4 @@ function set_up() {
     OS_VERSION=''
     TEST_TODAY='20261225'
     TEST_LTSS_ACTIVE=false
-    TEST_SLES4SAP=true
-
-    LIB_FUNC_IS_SLES() { return 0; }
-    LIB_FUNC_IS_SLES4SAP() { [[ ${TEST_SLES4SAP} == true ]]; }
 }

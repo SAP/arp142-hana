@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -13,154 +9,58 @@ fi
 
 # Mock variables
 LIB_PLATF_NAME=''
-TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
 
 # Mock functions
 LIB_FUNC_IS_CLOUD_MICROSOFT() { return 0 ; }
 
-LIB_FUNC_IS_VIRT_MICROSOFT() {
-    return "${TEST_LIB_FUNC_IS_VIRT_MICROSOFT}"
+LIB_FUNC_IS_VIRT_MICROSOFT() { return 0 ; }
+
+function provider_azure_vm() {
+    bashunit::data_set 'Standard_D2s_v3' 2 'unsupported VM'
+    bashunit::data_set 'Standard_M64s' 0 'supported VM'
+    bashunit::data_set 'Standard_M64MS' 0 'uppercase supported VM'
+    bashunit::data_set 'Standard_D64ds_v5' 0 'new certified v5 VM'
+    bashunit::data_set 'Standard_M256ls_v4' 0 'new certified v4 VM'
+    bashunit::data_set 'Standard_GS5' 1 'previous generation VM'
 }
 
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
-
-function test_VM_not_supported() {
-
+# @data_provider provider_azure_vm
+function test_VM_instances() {
     #arrange
-    LIB_PLATF_NAME='Standard_D2s_v3'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
+    LIB_PLATF_NAME=$1
+    local -r expected_rc=$2
+    local -r label=$3
 
     #act
     local rc=0
     check_0101_supported_instances_azure || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'unsupported VM'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported VM' "${rc}"
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
-function test_VM_supported() {
+function provider_azure_bare_metal() {
+    bashunit::data_set 'Standard_S1000' 2 'unsupported bare metal'
+    bashunit::data_set 'Standard_S384' 1 'previous generation bare metal'
+    bashunit::data_set 'Standard_S448ma' 0 'supported bare metal'
+}
 
+# @data_provider provider_azure_bare_metal
+function test_BareMetal_instances() {
     #arrange
-    LIB_PLATF_NAME='Standard_M64s'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
+    LIB_PLATF_NAME=$1
+    local -r expected_rc=$2
+    local -r label=$3
+    bashunit::mock LIB_FUNC_IS_VIRT_MICROSOFT 1
 
     #act
     local rc=0
     check_0101_supported_instances_azure || rc=$?
 
     #assert
-    assert_check_processed "${rc}" 'supported VM'
-    assert_exit_code 0 'Expected RC=0 (ok) for supported VM' "${rc}"
-}
-
-function test_VM_supported_uppercase() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_M64MS'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'uppercase supported VM'
-    assert_exit_code 0 'Expected RC=0 (ok) for supported VM (uppercase)' "${rc}"
-}
-
-function test_VM_supported_new_certified_v5() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_D64ds_v5'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'new certified v5 VM'
-    assert_exit_code 0 'Expected RC=0 (ok) for new certified v5 VM' "${rc}"
-}
-
-function test_VM_supported_new_certified_v4() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_M256ls_v4'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'new certified v4 VM'
-    assert_exit_code 0 'Expected RC=0 (ok) for new certified v4 VM' "${rc}"
-}
-
-function test_BareMetal_not_supported() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_S1000'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=1
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'unsupported bare metal'
-    assert_exit_code 2 'Expected RC=2 (error) for unsupported bare metal' "${rc}"
-}
-
-function test_BareMetal_previous_generation() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_S384'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=1
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'previous generation bare metal'
-    assert_exit_code 1 'Expected RC=1 (warning) for previous generation bare metal' "${rc}"
-}
-
-function test_VM_previous_generation() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_GS5'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'previous generation VM'
-    assert_exit_code 1 'Expected RC=1 (warning) for previous generation VM' "${rc}"
-}
-
-function test_BareMetal_supported() {
-
-    #arrange
-    LIB_PLATF_NAME='Standard_S448ma'
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=1
-
-    #act
-    local rc=0
-    check_0101_supported_instances_azure || rc=$?
-
-    #assert
-    assert_check_processed "${rc}" 'supported bare metal'
-    assert_exit_code 0 'Expected RC=0 (ok) for supported BareMetal' "${rc}"
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 
@@ -176,6 +76,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0101_supported_instances_azure.check
     source "${PROGRAM_DIR}/../../lib/check/0101_supported_instances_azure.check"
 
@@ -185,6 +88,5 @@ function set_up() {
 
     # Reset mock variables
     LIB_PLATF_NAME=
-    TEST_LIB_FUNC_IS_VIRT_MICROSOFT=0
 
 }

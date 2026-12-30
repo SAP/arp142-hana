@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,15 +11,6 @@ fi
 OS_VERSION=''
 # shellcheck disable=SC2034
 LIB_PLATF_VENDOR='Generic platform'
-
-LIB_FUNC_IS_INTEL() { return 0 ; }
-LIB_FUNC_IS_RHEL() { return 0 ; }
-
-assert_check_processed() {
-    local rc=$1
-    local context="${2:-}"
-    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
-}
 
 function test_rhel102_supported_on_generic_intel_platform() {
     # shellcheck disable=SC2034
@@ -52,6 +44,14 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0003_os_hana_support_rhel_intel.check
     source "${PROGRAM_DIR}/../../lib/check/0003_os_hana_support_rhel_intel.check"
+}
+
+function set_up() {
+    bashunit::mock LIB_FUNC_IS_INTEL 0
+    bashunit::mock LIB_FUNC_IS_RHEL 0
 }

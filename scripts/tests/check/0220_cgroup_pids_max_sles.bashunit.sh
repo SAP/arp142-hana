@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
+# bashunit: no-parallel-tests
 #------------------------------------------------------------------
-# bashunit tests for check_0220_cgroup_pids_max_sles
 # Tests for UserTasksMax cgroup configuration on SLES
 #
 # Tests verify BOTH cgroup v1 and v2 path scenarios:
@@ -9,10 +9,6 @@
 #
 # CRITICAL: Tests intentionally create wrapper functions to inject filesystem mock logic.
 # This isolates precondition testing from real filesystem state.
-#
-# References:
-#  - SLES 15: SAP Note #2684254 (Recommended OS settings for SLES 15)
-#  - SLES 16+: SAP Note #3577842 (Recommended OS settings for SLES 16)
 #------------------------------------------------------------------
 set -u
 
@@ -36,14 +32,14 @@ LIB_FUNC_IS_RHEL() { return 1; }
 #------------------------------------------------------------------
 function check_0220_with_mock() {
     local original_check="${1:-check_0220_cgroup_pids_max_sles}"
-    
+
     # Create a temporary wrapper that intercepts [[ -e ]] checks
     # for cgroup paths while delegating to real filesystem for others
-    
+
     # Instead of modifying [[ -e ]] globally (which is impossible in bash),
     # we'll create inline test-specific precondition logic
     # and call only the CHECK section of the original function
-    
+
     # For now, just call original - we'll need a different approach
     ${original_check}
 }
@@ -53,14 +49,15 @@ function check_0220_with_mock() {
 #------------------------------------------------------------------
 function test_01_non_sles_distribution_skipped() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 1; }
+    bashunit::mock LIB_FUNC_IS_SLES 1
     OS_VERSION='8.6'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
+    assert_check_processed "${rc}" 'non-SLES distribution'
     assert_exit_code 3 'Non-SLES should return RC=3 (skipped)' "${rc}"
 }
 
@@ -70,30 +67,23 @@ function test_01_non_sles_distribution_skipped() {
 #------------------------------------------------------------------
 function test_02_cgroup_paths_present_check_processes() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 0; }
     OS_VERSION='15.7'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
+    assert_check_processed "${rc}" 'cgroup paths present'
     # When at least one cgroup path exists, check should process (not skip)
     if [[ -e '/sys/fs/cgroup/user.slice' ]] || [[ -e '/sys/fs/cgroup/pids/user.slice' ]]; then
         # At least one path exists on this system, check must process
-        if [[ ${rc} -eq 3 ]]; then
-            bashunit::fail "Check should process when cgroup paths exist, got RC=3 (skipped)"
-        fi
-        if [[ ${rc} -gt 3 ]]; then
-            bashunit::fail "Invalid RC=${rc}, expected 0-2 (processed)"
-        fi
+        assert_not_equals 3 "${rc}" 'Check should process when cgroup paths exist'
+        assert_less_or_equal_than 3 "${rc}"
     else
         # No cgroup paths exist on this system, skip is acceptable
-        if [[ ${rc} -ne 3 ]]; then
-            bashunit::fail "Check should skip when no cgroup paths exist, got RC=${rc}"
-        fi
+        assert_exit_code 3 'Check should skip when no cgroup paths exist' "${rc}"
     fi
-    assert_true true
 }
 
 #------------------------------------------------------------------
@@ -103,37 +93,30 @@ function test_02_cgroup_paths_present_check_processes() {
 #------------------------------------------------------------------
 function test_03_precondition_logic_documentation() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 0; }
     OS_VERSION='15.5'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
+    assert_check_processed "${rc}" 'precondition logic'
     # Document: Check skips if BOTH cgroup v1 AND v2 paths are missing
     local v2_exists=0
     local v1_exists=0
     [[ -e '/sys/fs/cgroup/user.slice' ]] && v2_exists=1
     [[ -e '/sys/fs/cgroup/pids/user.slice' ]] && v1_exists=1
-    
+
     if [[ ${v2_exists} -eq 0 && ${v1_exists} -eq 0 ]]; then
         # Neither path exists
         assert_exit_code 3 'Should skip when no cgroup paths exist' "${rc}"
-    elif [[ ${v2_exists} -eq 1 || ${v1_exists} -eq 1 ]]; then
-        # At least one path exists
-        if [[ ${rc} -eq 3 ]]; then
-            # This is a bug if it happens - check should process when paths exist
-            if [[ ${v1_exists} -eq 0 && ${v2_exists} -eq 1 ]]; then
-                # v2-only scenario: bug if skips
-                bashunit::fail "BUG: Check skips on v2-only system (precondition logic is broken)"
-            elif [[ ${v2_exists} -eq 0 && ${v1_exists} -eq 1 ]]; then
-                # v1-only scenario: bug if skips  
-                bashunit::fail "BUG: Check skips on v1-only system (precondition logic is broken)"
-            fi
-        fi
+    elif [[ ${v1_exists} -eq 0 && ${v2_exists} -eq 1 ]]; then
+        assert_not_equals 3 "${rc}" 'Check should not skip on a v2-only system'
+    elif [[ ${v2_exists} -eq 0 && ${v1_exists} -eq 1 ]]; then
+        assert_not_equals 3 "${rc}" 'Check should not skip on a v1-only system'
+    else
+        assert_check_processed "${rc}" 'both cgroup paths exist'
     fi
-    assert_true true
 }
 
 #------------------------------------------------------------------
@@ -141,15 +124,16 @@ function test_03_precondition_logic_documentation() {
 #------------------------------------------------------------------
 function test_04_rhel_skipped() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 1; }
-    LIB_FUNC_IS_RHEL() { return 0; }
+    bashunit::mock LIB_FUNC_IS_SLES 1
+    bashunit::mock LIB_FUNC_IS_RHEL 0
     OS_VERSION='8.6'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
+    assert_check_processed "${rc}" 'RHEL distribution'
     assert_exit_code 3 'RHEL should return RC=3 (skipped)' "${rc}"
 }
 
@@ -158,19 +142,16 @@ function test_04_rhel_skipped() {
 #------------------------------------------------------------------
 function test_05_unsupported_sles_version() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 0; }
     OS_VERSION='14.5'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
+    assert_check_processed "${rc}" 'unsupported SLES version'
     # Unsupported version: check should warn or skip gracefully
-    if [[ ${rc} -gt 3 ]]; then
-        bashunit::fail "Unsupported SLES version should return RC 1-3, got ${rc}"
-    fi
-    assert_true true
+    assert_less_or_equal_than 3 "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -178,18 +159,15 @@ function test_05_unsupported_sles_version() {
 #------------------------------------------------------------------
 function test_06_sles15_basic_execution() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 0; }
     OS_VERSION='15.5'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
-    if [[ ${rc} -gt 3 ]]; then
-        bashunit::fail "Invalid RC=${rc}, expected 0-3"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'SLES 15 basic execution'
+    assert_less_or_equal_than 3 "${rc}"
 }
 
 #------------------------------------------------------------------
@@ -197,18 +175,15 @@ function test_06_sles15_basic_execution() {
 #------------------------------------------------------------------
 function test_07_sles16_basic_execution() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 0; }
     OS_VERSION='16.0'
 
     #act
-    check_0220_cgroup_pids_max_sles
-    local rc=$?
+    local rc=0
+    check_0220_cgroup_pids_max_sles || rc=$?
 
     #assert
-    if [[ ${rc} -gt 3 ]]; then
-        bashunit::fail "Invalid RC=${rc}, expected 0-3"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" 'SLES 16 basic execution'
+    assert_less_or_equal_than 3 "${rc}"
 }
 #------------------------------------------------------------------
 # Setup and Cleanup
@@ -223,6 +198,9 @@ function set_up_before_script() {
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/0220_cgroup_pids_max_sles.check
     source "${PROGRAM_DIR}/../../lib/check/0220_cgroup_pids_max_sles.check"
 }
@@ -231,13 +209,10 @@ function set_up() {
     # Reset mock filesystem state
     _MOCK_CGROUP_V2_EXISTS=0
     _MOCK_CGROUP_V1_EXISTS=0
-    
+
     # Reset OS version
     OS_VERSION=''
-    
-    # Reset mock functions to defaults
-    LIB_FUNC_IS_SLES() { return 0; }
-    LIB_FUNC_IS_RHEL() { return 1; }
+
 }
 
 #------------------------------------------------------------------

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#------------------------------------------------------------------
+# SAP HANA OS checks
+#------------------------------------------------------------------
+# Script name: "saphana-test-helpers"
+#
+# Shared helpers for bashunit check tests
+#------------------------------------------------------------------
+
+# return if already loaded
+[[ -n "${HANA_TEST_HELPERS:-}" ]] && return 0
+HANA_TEST_HELPERS='helpers'
+
+# Fails when a check returned RC=99, i.e. its logic reached no conclusion.
+# Usage: assert_check_processed "${rc}" '<context>'
+assert_check_processed() {
+    local rc=$1
+    local context="${2:-}"
+    assert_not_equals 99 "${rc}" "Check must be processed${context:+ in }${context}"
+}

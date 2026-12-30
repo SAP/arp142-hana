@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 5540_fs_hana_mount_test.sh
-# Tests for HANA filesystem mount check
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -10,108 +7,44 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
     [[ "$PROGRAM_DIR" == "${BASH_SOURCE[0]}" ]] && PROGRAM_DIR="."
 fi
 
-# mock PREREQUISITE functions
-LIB_FUNC_STRINGCONTAIN() { [[ -z "${1##*"$2"*}" ]] && [[ -z "$2" || -n "$1" ]]; }
-
 hana_mounts=()
 
-# override grep to simulate /proc/mounts
-grep() {
-    case "$*" in
-        *'/proc/mounts'* )
-            printf -- '%s\n' "${hana_mounts[@]}" | command grep "$1" "$2" ;;
-        *)
-            command grep "$@" ;;
-    esac
+LIB_FUNC_STRINGCONTAIN() { [[ -z "${1##*"$2"*}" ]] && [[ -z "$2" || -n "$1" ]]; }
+
+# Columns: expected RC, label, pipe-separated /proc/mounts entries
+function provider_hana_mounts() {
+    bashunit::data_set 3 'no HANA mounts' '/mnt/cpsapnfsstoracc01 cifs nofail,vers=3.0'
+    bashunit::data_set 0 'all supported filesystems' 'server:/vol /hana/data xfs rw,noatime|server:/vol /hana/data gpfs rw,noatime|server:/vol /hana/data nfs rw,noatime|server:/vol /hana/data nfs4 rw,noatime|server:/vol /hana/log xfs rw,noatime|server:/vol /hana/log gpfs rw,noatime|server:/vol /hana/log nfs rw,noatime|server:/vol /hana/log nfs4 rw,noatime|0.0.0.0:/vol /hana/data/OQL xfs rw,noatime|0.0.0.0:/vol /hana/data/OQL gpfs rw,noatime|0.0.0.0:/vol /hana/data/OQL nfs rw,noatime|0.0.0.0:/vol /hana/data/OQL nfs4 rw,noatime|0.0.0.0:/vol /hana/log/OQL xfs rw,noatime|0.0.0.0:/vol /hana/log/OQL nfs rw,noatime|0.0.0.0:/vol /hana/log/OQL nfs4 rw,noatime|0.0.0.0:/vol /hana/log/OQL gpfs rw,noatime|0.0.0.0:/hana/data /hana/data nfs4 rw,relatime,vers=4.1,rsize=262144,wsize=262144|0.0.0.0:/hana/log /hana/log nfs4 rw,relatime,vers=4.1,rsize=262144,wsize=262144'
+    bashunit::data_set 1 'expired certification filesystems' '0.0.0.0:/vol /hana/log ext3 rw,noatime|0.0.0.0:/vol /hana/log ocfs2 rw,noatime|0.0.0.0:/vol /hana/log mpfs rw,noatime|0.0.0.0:/vol /hana/data ext3 rw,noatime|0.0.0.0:/vol /hana/data ocfs2 rw,noatime|0.0.0.0:/vol /hana/data mpfs rw,noatime'
+    bashunit::data_set 2 'unsupported filesystems' 'server:/vol /hana/data ext4 rw,noatime|server:/vol /hana/log ext4 defaults|server:/vol /hana/data btrfs rw,noatime|server:/vol /hana/log btrfs defaults'
 }
 
-function test_no_hana_mounts() {
+# @data_provider provider_hana_mounts
+function test_hana_mount_filesystems() {
     # arrange
-    hana_mounts=()
-    hana_mounts+=('/mnt/cpsapnfsstoracc01 cifs nofail,vers=3.0,credentials=/etc/smbcredentials/cpsapnfsstoracc01.cred,dir_mode=0777')
+    local -r expected_rc=$1
+    local -r label=$2
+    local -r mounts=$3
+    if [[ -n "${mounts}" ]]; then
+        IFS='|' read -r -a hana_mounts <<< "${mounts}"
+    else
+        hana_mounts=()
+    fi
+    local matched_mounts
+    matched_mounts=$(printf '%s\n' "${hana_mounts[@]}" | command grep -oP '(?<= )/hana/(data|log).*' || true)
+    if [[ -n "${matched_mounts}" ]]; then
+        bashunit::mock grep <<< "${matched_mounts}"
+    else
+        bashunit::mock grep 1
+    fi
 
     # act
-    check_5540_fs_hana_mount
-    local rc=$?
+    local rc=0
+    check_5540_fs_hana_mount || rc=$?
 
     # assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_all_supported_fs() {
-    # arrange
-    hana_mounts=()
-    hana_mounts+=('server:/vol /hana/data xfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/data gpfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/data nfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/data nfs4 rw,noatime')
-    hana_mounts+=('server:/vol /hana/log xfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/log gpfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/log nfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/log nfs4 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data/OQL xfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data/OQL gpfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data/OQL nfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data/OQL nfs4 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log/OQL xfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log/OQL nfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log/OQL nfs4 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log/OQL gpfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/hana/data /hana/data nfs4 rw,relatime,vers=4.1,rsize=262144,wsize=262144')
-    hana_mounts+=('0.0.0.0:/hana/log /hana/log nfs4 rw,relatime,vers=4.1,rsize=262144,wsize=262144')
-
-    # act
-    check_5540_fs_hana_mount
-    local rc=$?
-
-    # assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_expired_certification_fs() {
-    # arrange
-    hana_mounts=()
-    hana_mounts+=('0.0.0.0:/vol /hana/log ext3 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log ocfs2 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/log mpfs rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data ext3 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data ocfs2 rw,noatime')
-    hana_mounts+=('0.0.0.0:/vol /hana/data mpfs rw,noatime')
-
-    # act
-    check_5540_fs_hana_mount
-    local rc=$?
-
-    # assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_unsupported_fs() {
-    # arrange
-    hana_mounts=()
-    hana_mounts+=('server:/vol /hana/data ext4 rw,noatime')
-    hana_mounts+=('server:/vol /hana/log ext4 defaults')
-    hana_mounts+=('server:/vol /hana/data btrfs rw,noatime')
-    hana_mounts+=('server:/vol /hana/log btrfs defaults')
-
-    # act
-    check_5540_fs_hana_mount
-    local rc=$?
-
-    # assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -122,7 +55,8 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/5540_fs_hana_mount.check
     source "${PROGRAM_DIR}/../../lib/check/5540_fs_hana_mount.check"
 }

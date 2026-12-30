@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 8050_hana_revision_infra_issues_test.sh
-# Tests for HANA revision infrastructure issues check
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -75,113 +72,43 @@ __assoc_array_key_exists() { return 0 ; }
 
 declare -ag HANA_SIDS=()
 
-function test_hana_not_found() {
-    #arrange
-    HANA_SIDS=()
-
-    #act
-    check_8050_hana_revision_infra_issues
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: expected RC, label, releases of up to three instances (HA1..HA3)
+function provider_hana_releases() {
+    bashunit::data_set 3 'no HANA found'
+    bashunit::data_set 0 'release not affected' '2.00.060.00'
+    bashunit::data_set 1 'one release affected' '2.00.059.06'
+    bashunit::data_set 1 'two instances, both affected' '2.00.059.06' '2.00.064.00'
+    bashunit::data_set 1 'three instances, all affected' '2.00.059.06' '2.00.067.03' '2.00.079.00'
 }
 
-function test_hana_release_not_affected() {
-    #arrange
-    HANA_SIDS=()
-    HANA_SIDS+=('HA1')
+# @data_provider provider_hana_releases
+function test_hana_revision_infra_issues() {
 
-    declare -gA HANA_HA1
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA1[release]='2.00.060.00'
+    #arrange
+    local -r expected_rc=$1
+    local -r label=$2
+    shift 2
+
+    local -i idx=0
+    local sid
+    for release in "$@"; do
+        idx+=1
+        sid="HA${idx}"
+        HANA_SIDS+=("${sid}")
+        declare -gA "HANA_${sid}"
+        local -n _sid_array="HANA_${sid}"
+        # shellcheck disable=SC2034
+        _sid_array[release]="${release}"
+        unset -n _sid_array
+    done
 
     #act
-    check_8050_hana_revision_infra_issues
-    local rc=$?
+    local rc=0
+    check_8050_hana_revision_infra_issues || rc=$?
 
     #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_hana_release_affected1() {
-    #arrange
-    HANA_SIDS=()
-    HANA_SIDS+=('HA1')
-
-    declare -gA HANA_HA1
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA1[release]='2.00.059.06'
-
-    #act
-    check_8050_hana_revision_infra_issues
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_hana_releases_affected2() {
-    #arrange
-    HANA_SIDS=()
-    HANA_SIDS+=('HA1')
-    HANA_SIDS+=('HA2')
-
-    declare -gA HANA_HA1
-    declare -gA HANA_HA2
-
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA1[release]='2.00.059.06'
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA2[release]='2.00.064.00'
-
-    #act
-    check_8050_hana_revision_infra_issues
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_hana_releases_affected3() {
-    #arrange
-    HANA_SIDS=()
-    HANA_SIDS+=('HA1')
-    HANA_SIDS+=('HA2')
-    HANA_SIDS+=('HA3')
-
-    declare -gA HANA_HA1
-    declare -gA HANA_HA2
-    declare -gA HANA_HA3
-
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA1[release]='2.00.059.06'
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA2[release]='2.00.067.03'
-    # shellcheck disable=SC2154,SC2034
-    HANA_HA3[release]='2.00.079.00'
-
-    #act
-    check_8050_hana_revision_infra_issues
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarn RC=1 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -192,6 +119,9 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
+
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
 
     #shellcheck source=../../lib/check/8050_hana_revision_infra_issues.check
     source "${PROGRAM_DIR}/../../lib/check/8050_hana_revision_infra_issues.check"

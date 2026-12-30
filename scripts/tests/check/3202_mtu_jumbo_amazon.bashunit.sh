@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration notes:
-# 1. PROGRAM_DIR not readonly - bashunit runs all tests in same session
-# 2. Guard check skips if already loaded to avoid readonly variable conflicts
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u  # treat unset variables as an error
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -15,146 +11,62 @@ fi
 if_mtu=()
 
 # Mock functions
-LIB_FUNC_IS_CLOUD_AMAZON() { return 0 ; }
+LIB_FUNC_IS_CLOUD_AMAZON() { return 0; }
 
 grep() {
-
-    #we fake (grep . -rsH /sys/class/net/*/mtu)
     case "$*" in
-        *'mtu')     printf "%s\n" "${if_mtu[@]}" ;;
-
-        *)          command grep "$@" ;; # bashunit requires grep
+        *'mtu') printf "%s\n" "${if_mtu[@]}" ;;
+        *) command grep "$@" ;;
     esac
 }
 
+# Columns: interface MTU entries, expected RC, label
+function provider_mtu_jumbo_amazon() {
+    bashunit::data_set '/sys/class/net/eth0/mtu:1500' '' '' '' 0 'one standard-MTU interface'
+    bashunit::data_set '/sys/class/net/eth0/mtu:1500' '/sys/class/net/lo/mtu:65536' '' '' 0 'loopback ignored'
+    bashunit::data_set '/sys/class/net/eth0/mtu:1500' '/sys/class/net/eth1/mtu:8999' '/sys/class/net/eth1/mtu:9000' '/sys/class/net/lo/mtu:65536' 1 'MTU below recommendation'
+    bashunit::data_set '/sys/class/net/eth0/mtu:1500' '/sys/class/net/eth1/mtu:9002' '/sys/class/net/lo/mtu:65536' '' 2 'MTU above recommendation'
+    bashunit::data_set '/sys/class/net/eth0/mtu:1500' '/sys/class/net/eth1/mtu:9001' '/sys/class/net/eth2/mtu:9001' '/sys/class/net/lo/mtu:65536' 0 'recommended MTU on multiple interfaces'
+    bashunit::data_set '/sys/class/net//mtu:9000' '/sys/class/net/eth1/mtu:' '' '' 1 'malformed interface output'
+}
 
-function test_1if_with_mtu_ok() {
+# @data_provider provider_mtu_jumbo_amazon
+function test_mtu_jumbo_amazon() {
 
     #arrange
     if_mtu=()
-    if_mtu+=('/sys/class/net/eth0/mtu:1500')
+    for interface in "$1" "$2" "$3" "$4"; do
+        [[ -n "${interface}" ]] && if_mtu+=("${interface}")
+    done
+    local -r expected_rc=$5
+    local -r label=$6
 
     #act
-    check_3202_mtu_jumbo_amazon
+    local rc=0
+    check_3202_mtu_jumbo_amazon || rc=$?
 
     #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 1 interface with correct MTU"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
-
-function test_2if_with_loopback_ignore() {
-
-    #arrange
-    if_mtu=()
-    if_mtu+=('/sys/class/net/eth0/mtu:1500')
-    if_mtu+=('/sys/class/net/lo/mtu:65536')
-
-    #act
-    check_3202_mtu_jumbo_amazon
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for loopback ignored"
-    fi
-    assert_true true
-}
-
-function test_4if_with_eth1_mtu_toolow() {
-
-    #arrange
-    if_mtu=()
-    if_mtu+=('/sys/class/net/eth0/mtu:1500')
-    if_mtu+=('/sys/class/net/eth1/mtu:8999')
-    if_mtu+=('/sys/class/net/eth1/mtu:9000')
-    if_mtu+=('/sys/class/net/lo/mtu:65536')
-
-    #act
-    check_3202_mtu_jumbo_amazon
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for MTU too low"
-    fi
-    assert_true true
-}
-
-function test_3if_with_eth1_mtu_tohigh() {
-
-    #arrange
-    if_mtu=()
-    if_mtu+=('/sys/class/net/eth0/mtu:1500')
-    if_mtu+=('/sys/class/net/eth1/mtu:9002')
-    if_mtu+=('/sys/class/net/lo/mtu:65536')
-
-    #act
-    check_3202_mtu_jumbo_amazon
-
-    #assert
-    if [[ $? -ne 2 ]]; then
-        bashunit::fail "Expected RC=2 (error) for MTU too high"
-    fi
-    assert_true true
-}
-
-function test_4if_with_mtu_ok() {
-
-    #arrange
-    if_mtu=()
-    if_mtu+=('/sys/class/net/eth0/mtu:1500')
-    if_mtu+=('/sys/class/net/eth1/mtu:9001')
-    if_mtu+=('/sys/class/net/eth2/mtu:9001')
-    if_mtu+=('/sys/class/net/lo/mtu:65536')
-
-    #act
-    check_3202_mtu_jumbo_amazon
-
-    #assert
-    if [[ $? -ne 0 ]]; then
-        bashunit::fail "Expected RC=0 (ok) for 4 interfaces with correct MTU"
-    fi
-    assert_true true
-}
-
-function test_2if_with_wrong_output_not_processed() {
-
-    #arrange
-    if_mtu=()
-    if_mtu+=('/sys/class/net//mtu:9000')
-    if_mtu+=('/sys/class/net/eth1/mtu:')
-
-    #act
-    check_3202_mtu_jumbo_amazon
-
-    #assert
-    if [[ $? -ne 1 ]]; then
-        bashunit::fail "Expected RC=1 (warning) for wrong output not processed"
-    fi
-    assert_true true
-}
-
 
 function set_up_before_script() {
 
-    # Disable errexit - bashunit enables it but sourced files may return non-zero
     set +eE
 
-    # Skip if already loaded (bashunit runs all tests in same session)
     [[ -n "${_3202_test_loaded:-}" ]] && return 0
     _3202_test_loaded=true
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
 
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
+
     #shellcheck source=../../lib/check/3202_mtu_jumbo_amazon.check
     source "${PROGRAM_DIR}/../../lib/check/3202_mtu_jumbo_amazon.check"
-
 }
 
 function set_up() {
-
-    # Reset mock variables
     if_mtu=()
-
 }

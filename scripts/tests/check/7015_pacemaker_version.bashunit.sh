@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-#------------------------------------------------------------------
-# bashunit migration: 7015_pacemaker_version_test.sh
-# Tests for Pacemaker version check
-#------------------------------------------------------------------
+# bashunit: no-parallel-tests
 set -u
 
 if [[ -z "${PROGRAM_DIR:-}" ]]; then
@@ -11,11 +8,11 @@ if [[ -z "${PROGRAM_DIR:-}" ]]; then
 fi
 
 #mock PREREQUISITE functions
-LIB_FUNC_IS_SLES() { return 0 ; }
-LIB_FUNC_IS_RHEL() { return 1 ; }
+LIB_FUNC_IS_SLES() { [[ "${os_family}" == 'sles' ]] ; }
+LIB_FUNC_IS_RHEL() { [[ "${os_family}" == 'rhel' ]] ; }
 LIB_FUNC_NORMALIZE_RPMn() { : ; }
 
-LIB_FUNC_COMPARE_VERSIONS() { return "$compare_version_rc" ; }
+LIB_FUNC_COMPARE_VERSIONS() { return "${compare_version_rc}" ; }
 
 rpm() {
     if [[ "$1" == "-q" && "$2" == "--quiet" ]]; then
@@ -38,6 +35,7 @@ systemctl() {
     fi
 }
 
+os_family='sles'
 OS_VERSION=''
 declare -i compare_version_rc=0
 declare -i rpm_installed_rc=0
@@ -45,194 +43,40 @@ declare -i systemctl_enabled_rc=0
 declare -i systemctl_active_rc=0
 declare rpm_version_output=''
 
-function test_pacemaker_not_installed() {
-    #arrange
-    rpm_installed_rc=1
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
+# Columns: os_family, rpm_installed_rc, OS_VERSION, rpm version, compare_version_rc, enabled_rc, active_rc, expected RC, label
+function provider_pacemaker_version() {
+    bashunit::data_set sles 1 ''     ''                                          0 0 0 3 'pacemaker not installed'
+    bashunit::data_set rhel 0 ''     ''                                          0 0 0 3 'RHEL not applicable'
+    bashunit::data_set sles 0 '14.0' ''                                          0 1 1 3 'SLES version not handled'
+    bashunit::data_set sles 0 '15.5' '2.1.5+20221208.a3f44794f-150500.99.99.1'   1 0 0 0 'sles 15.5 ok, enabled and active'
+    bashunit::data_set sles 0 '15.6' '2.1.7+20231219.0f7f88312-150600.99.99.1'   1 1 1 0 'sles 15.6 ok, not used'
+    bashunit::data_set sles 0 '15.7' '2.1.10+20250718.fdf796ebc8-150700.3.3.1'   0 0 1 0 'sles 15.7 ok, equal version'
+    bashunit::data_set sles 0 '15.5' '2.1.5+20221208.a3f44794f-150500.6.20.1'    2 0 1 2 'sles 15.5 old, enabled'
+    bashunit::data_set sles 0 '15.6' '2.1.7+20231219.0f7f88312-150600.6.10.1'    2 1 0 2 'sles 15.6 old, active'
+    bashunit::data_set sles 0 '15.7' '2.1.10+20250718.fdf796ebc8-150700.3.2.1'   2 1 1 1 'sles 15.7 old, not used'
+    bashunit::data_set sles 0 '15.5' '2.1.4+20220407.b2935090a-150500.6.15.1'    2 0 0 2 'sles 15.5 old, enabled and active'
 }
 
-function test_rhel_os_not_applicable() {
+# @data_provider provider_pacemaker_version
+function test_pacemaker_version() {
     #arrange
-    LIB_FUNC_IS_SLES() { return 1 ; }
-    LIB_FUNC_IS_RHEL() { return 0 ; }
-    rpm_installed_rc=0
+    os_family=$1
+    rpm_installed_rc=$2
+    OS_VERSION=$3
+    rpm_version_output=$4
+    compare_version_rc=$5
+    systemctl_enabled_rc=$6
+    systemctl_active_rc=$7
+    local -r expected_rc=$8
+    local -r label=$9
 
     #act
-    check_7015_pacemaker_version
-    local rc=$?
+    local rc=0
+    check_7015_pacemaker_version || rc=$?
 
     #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles_version_not_handled() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='14.0'
-    systemctl_enabled_rc=1
-    systemctl_active_rc=1
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '3' ]]; then
-        bashunit::fail "Expected CheckSkipped RC=3 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_5_version_ok_enabled_and_active() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.5'
-    rpm_version_output='2.1.5+20221208.a3f44794f-150500.99.99.1'
-    compare_version_rc=1  # current version is higher than required
-    systemctl_enabled_rc=0  # enabled
-    systemctl_active_rc=0   # active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_6_version_ok_not_used() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.6'
-    rpm_version_output='2.1.7+20231219.0f7f88312-150600.99.99.1'
-    compare_version_rc=1  # current version is higher than required
-    systemctl_enabled_rc=1  # not enabled
-    systemctl_active_rc=1   # not active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_7_version_ok_equal() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.7'
-    rpm_version_output='2.1.10+20250718.fdf796ebc8-150700.3.3.1'
-    compare_version_rc=0  # versions are equal
-    systemctl_enabled_rc=0  # enabled
-    systemctl_active_rc=1   # not active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '0' ]]; then
-        bashunit::fail "Expected CheckOk RC=0 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_5_version_old_pacemaker_enabled() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.5'
-    rpm_version_output='2.1.5+20221208.a3f44794f-150500.6.20.1'
-    compare_version_rc=2  # current version is lower than required
-    systemctl_enabled_rc=0  # enabled
-    systemctl_active_rc=1   # not active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_6_version_old_pacemaker_active() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.6'
-    rpm_version_output='2.1.7+20231219.0f7f88312-150600.6.10.1'
-    compare_version_rc=2  # current version is lower than required
-    systemctl_enabled_rc=1  # not enabled
-    systemctl_active_rc=0   # active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_7_version_old_pacemaker_not_used() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.7'
-    rpm_version_output='2.1.10+20250718.fdf796ebc8-150700.3.2.1'
-    compare_version_rc=2  # current version is lower than required
-    systemctl_enabled_rc=1  # not enabled
-    systemctl_active_rc=1   # not active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '1' ]]; then
-        bashunit::fail "Expected CheckWarning RC=1 but got RC=$rc"
-    fi
-    assert_true true
-}
-
-function test_sles15_5_version_old_both_enabled_and_active() {
-    #arrange
-    rpm_installed_rc=0
-    OS_VERSION='15.5'
-    rpm_version_output='2.1.4+20220407.b2935090a-150500.6.15.1'
-    compare_version_rc=2  # current version is lower than required
-    systemctl_enabled_rc=0  # enabled
-    systemctl_active_rc=0   # active
-
-    #act
-    check_7015_pacemaker_version
-    local rc=$?
-
-    #assert
-    if [[ "$rc" != '2' ]]; then
-        bashunit::fail "Expected CheckError RC=2 but got RC=$rc"
-    fi
-    assert_true true
+    assert_check_processed "${rc}" "${label}"
+    assert_exit_code "${expected_rc}" "Expected RC=${expected_rc} for ${label}" "${rc}"
 }
 
 function set_up_before_script() {
@@ -243,21 +87,18 @@ function set_up_before_script() {
 
     #shellcheck source=../saphana-logger-stubs
     source "${PROGRAM_DIR}/../saphana-logger-stubs"
-
+    #shellcheck source=../saphana-test-helpers
+    source "${PROGRAM_DIR}/../saphana-test-helpers"
     #shellcheck source=../../lib/check/7015_pacemaker_version.check
     source "${PROGRAM_DIR}/../../lib/check/7015_pacemaker_version.check"
 }
 
 function set_up() {
-    # Reset all mock variables
+    os_family='sles'
     OS_VERSION=''
     compare_version_rc=0
     rpm_installed_rc=0
     systemctl_enabled_rc=0
     systemctl_active_rc=0
     rpm_version_output=''
-
-    # Reset function mocks to defaults
-    LIB_FUNC_IS_SLES() { return 0 ; }
-    LIB_FUNC_IS_RHEL() { return 1 ; }
 }
